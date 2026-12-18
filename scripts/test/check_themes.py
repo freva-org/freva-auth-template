@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 from typing import Literal
 
-from playwright.sync_api import Browser, Page, sync_playwright
+from playwright.sync_api import Browser, Page, expect, sync_playwright
 
 REPO = Path(__file__).resolve().parents[2]
 KC_URL = os.environ.get("KC_URL", "http://localhost:8080").rstrip("/")
@@ -76,11 +76,12 @@ def theme_paths(page: Page, kind: str) -> set:
 
 
 def check_first_login(
-    browser: Browser, realm: str, scheme: Literal["light", "dark"]
+    browser: Browser, theme: str, scheme: Literal["light", "dark"]
 ) -> None:
-    """Exercise UPDATE_PASSWORD on a small viewport without requiring SMTP."""
+    """Check the desktop layout and complete UPDATE_PASSWORD on mobile."""
+    realm = f"test-{theme}"
     context = browser.new_context(
-        viewport={"width": 375, "height": 520}, color_scheme=scheme
+        viewport={"width": 1400, "height": 850}, color_scheme=scheme, is_mobile=True
     )
     try:
         page = context.new_page()
@@ -89,6 +90,25 @@ def check_first_login(
         page.fill("#password", "initial-test")
         page.locator("#kc-form-login [type=submit]").click()
         form = page.locator("#kc-passwd-update-form")
+        expect(form).to_be_visible()
+        hero = theme_properties(theme, "login").get("heroTitle")
+        panel = page.locator(".image-container")
+        if hero:
+            expect(panel).to_be_visible()
+            expect(panel.locator("h2")).to_have_text(hero)
+        page.screenshot(path=SHOTS / f"{theme}-{scheme}-password.png")
+        page.set_viewport_size({"width": 375, "height": 520})
+        if hero:
+            expect(panel).to_be_hidden()
+            for name in ("password-new", "password-confirm"):
+                toggle = form.locator(f'[data-password-toggle][aria-controls="{name}"]')
+                box = toggle.bounding_box()
+                if box is None or min(box["width"], box["height"]) < 40:
+                    raise AssertionError(f"{name} visibility control is too small")
+                toggle.click()
+                expect(form.locator(f"#{name}")).to_have_attribute("type", "text")
+                toggle.click()
+                expect(form.locator(f"#{name}")).to_have_attribute("type", "password")
         form.locator("[name=password-new]").fill("replacement-test")
         form.locator("[name=password-confirm]").fill("replacement-test")
         form.locator("[name=login]").click()
@@ -186,7 +206,7 @@ def check_theme(
     fails.check(not errors, f"{tag} no JavaScript errors" + (f": {errors}" if errors else ""))
     context.close()
 
-    check_first_login(browser, realm, scheme)
+    check_first_login(browser, theme, scheme)
     print(f"  ok    {tag} first-login password change")
 
 

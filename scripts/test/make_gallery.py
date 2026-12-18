@@ -3,7 +3,7 @@
     python scripts/test/make_gallery.py SCREENSHOT_DIR OUTPUT_DIR
 
 Screenshots are named <theme>-<scheme>-<page>.png. The page shows every
-theme with its login, account and logout pages, switchable between light
+theme with its login, password, account and logout pages, switchable between light
 and dark, with a click-to-enlarge view. Images are converted to WebP
 (full size and thumbnail) to keep the Pages site small.
 
@@ -21,9 +21,16 @@ from pathlib import Path
 from PIL import Image
 
 REPO = Path(__file__).resolve().parents[2]
-PAGES = [("login", "Login"), ("account", "Account console"), ("logout", "Logout")]
+PAGES = [
+    ("login", "Login"),
+    ("password", "Update password"),
+    ("account", "Account console"),
+    ("logout", "Logout"),
+]
 SCHEMES = ("light", "dark")
-NAME = re.compile(r"^(?P<theme>.+)-(?P<scheme>light|dark)-(?P<page>login|account|logout)\.png$")
+NAME = re.compile(
+    r"^(?P<theme>.+)-(?P<scheme>light|dark)-(?P<page>login|password|account|logout)\.png$"
+)
 
 
 def read_properties(path: Path) -> dict:

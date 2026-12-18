@@ -25,6 +25,7 @@
         }
     </script>
     
+    <link rel="stylesheet" href="${url.resourcesPath}/css/photo-panel.css">
     <style>
         <#include "brand-vars.ftl">
         * {
@@ -54,55 +55,6 @@
             max-width: 500px;
         }
         
-        .image-container {
-            flex: 1.2;
-            position: relative;
-            color: white;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            padding: 40px;
-        }
-        
-        .slide {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-size: cover;
-            background-position: center;
-            opacity: 0;
-            transition: opacity 1s ease-in-out;
-            z-index: 0;
-        }
-        
-        .slide.active {
-            opacity: 1;
-            z-index: 1;
-        }
-        
-        .slide1 { background-image: url("${url.resourcesPath}/img/dkrz1.png"); }
-        .slide2 { background-image: url("${url.resourcesPath}/img/dkrz2.png"); }
-        .slide3 { background-image: url("${url.resourcesPath}/img/dkrz3.png"); }
-        .slide4 { background-image: url("${url.resourcesPath}/img/dkrz4.png"); }
-        .slide5 { background-image: url("${url.resourcesPath}/img/dkrz5.png"); }
-        
-        .overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.4);
-            z-index: 2;
-        }
-        
-        .image-content {
-            position: relative;
-            z-index: 3;
-        }
-        
         .brand-logo {
             display: block;
             max-width: 210px;
@@ -114,12 +66,6 @@
             font-size: 32px;
             margin-bottom: 10px;
             color: var(--text);
-        }
-        
-        h2 {
-            font-size: 36px;
-            font-weight: bold;
-            margin-bottom: 20px;
         }
         
         .subtitle {
@@ -236,38 +182,6 @@
             text-decoration: underline;
         }
         
-        .pagination {
-            position: absolute;
-            bottom: 30px;
-            right: 30px;
-            display: flex;
-            align-items: center;
-            color: white;
-            z-index: 3;
-        }
-        
-        .pagination span {
-            margin: 0 5px;
-        }
-        
-        .pagination button {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            border: 1px solid white;
-            background: transparent;
-            color: white;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .author {
-            margin-top: 20px;
-            font-size: 16px;
-        }
-        
         .passkey-login a.passkey-button {
             display: block;
             width: 100%;
@@ -376,10 +290,7 @@
                 max-width: 100%;
                 padding: 20px;
             }
-            
-            .image-container {
-                display: none;
-            }
+
         }
     </style>
 </head>
@@ -501,23 +412,7 @@
             </div>
         </div>
         
-        <div class="image-container">
-            <div class="slide slide1 active"></div>
-            <div class="slide slide2"></div>
-            <div class="slide slide3"></div>
-            <div class="slide slide4"></div>
-            <div class="slide slide5"></div>
-            <div class="overlay"></div>
-            <div class="image-content">
-                <h2>${properties.heroTitle}</h2>
-                <p class="author">${properties.heroSubtitle}</p>
-            </div>
-            <div class="pagination">
-                <span id="current-slide">1</span> of <span>5</span>
-                <button aria-label="Previous" id="prev-slide"><</button>
-                <button aria-label="Next" id="next-slide">></button>
-            </div>
-        </div>
+        <#include "photo-panel.ftl">
     </div>
     
     <script>
@@ -533,54 +428,7 @@
                 // focus on username
                 firstInput.focus();
             }
-            
-            // Slideshow functionality
-            const slides = document.querySelectorAll('.slide');
-            const totalSlides = slides.length;
-            let currentSlide = 0;
-            const slideCounter = document.getElementById('current-slide');
-            const prevButton = document.getElementById('prev-slide');
-            const nextButton = document.getElementById('next-slide');
-            
-            // Auto-advance slides every 5 secs
-            let slideInterval = setInterval(nextSlide, 5000);
-            
-            function showSlide(n) {
-                slides.forEach(slide => {
-                    slide.classList.remove('active');
-                });
-                
-                // current slide
-                slides[n].classList.add('active');
-                
-                // Update counter
-                slideCounter.textContent = n + 1;
-            }
-            
-            function nextSlide() {
-                currentSlide = (currentSlide + 1) % totalSlides;
-                showSlide(currentSlide);
-            }
-            
-            function prevSlide() {
-                currentSlide = (currentSlide - 1 + totalSlides) % totalSlides;
-                showSlide(currentSlide);
-            }
-            
-            // pagination buttons
-            if (prevButton && nextButton) {
-                prevButton.addEventListener('click', function() {
-                    clearInterval(slideInterval);
-                    prevSlide();
-                    slideInterval = setInterval(nextSlide, 5000);
-                });
-                
-                nextButton.addEventListener('click', function() {
-                    clearInterval(slideInterval);
-                    nextSlide();
-                    slideInterval = setInterval(nextSlide, 5000);
-                });
-            }
+
         });
     </script>
 </body>
