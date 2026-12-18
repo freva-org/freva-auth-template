@@ -6,6 +6,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 export ENGINE := env_var_or_default("CONTAINER_ENGINE", `if command -v docker >/dev/null; then echo docker; else echo podman; fi`)
 export DEV_LABEL := "org.freva.theme-checkout=" + justfile_directory()
+export INBOX_LABEL := "org.freva.theme-inbox=" + justfile_directory()
 pw := "uv run --isolated --python 3.12 --with playwright python"
 versions := "latest 26.4"
 
@@ -62,6 +63,32 @@ test tag="latest": build _engine browser (_run "test" tag)
 # Keep a local instance for manual testing. KC_PORT defaults to 8080.
 up tag="latest": build _engine (_run "up" tag)
 
+# Edit the checkout and refresh. Use the same Keycloak version as production.
+live tag: check _engine (_run "live" tag)
+
+# Smoke-test a specific release JAR with normal Keycloak caching.
+candidate tag jar: _engine (_run "candidate" tag jar)
+
+# Create a fresh local user and send a four-action setup link to Mailpit.
+invite $theme="dkrz": _engine
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [[ "$theme" =~ ^[a-zA-Z0-9_-]+$ && -d "themes/$theme/login" ]] || exit 2
+    id=$("$ENGINE" ps -q --filter "label=$DEV_LABEL")
+    mail=$("$ENGINE" ps -q --filter "label=$INBOX_LABEL")
+    [[ -n "$id" && -n "$mail" ]] || { echo 'Start just live or just candidate first.' >&2; exit 1; }
+    kc=("$ENGINE" exec -i "$id" /opt/keycloak/bin/kcadm.sh)
+    "${kc[@]}" config credentials --server http://localhost:8080 --realm master --user admin --password admin
+    name="invite-$(date +%s)-$RANDOM"
+    realm="test-$theme"
+    user=$("${kc[@]}" create users -r "$realm" -i -s "username=$name" -s "email=$name@example.org" \
+        -s enabled=true -s emailVerified=false -s firstName=Test -s lastName=User)
+    [[ -n "$user" ]] || exit 1
+    printf '%s\n' '["UPDATE_PROFILE","VERIFY_PROFILE","VERIFY_EMAIL","UPDATE_PASSWORD"]' | \
+        "${kc[@]}" update "users/$user/execute-actions-email" -r "$realm" -n -f -
+    inbox=$("$ENGINE" port "$id" 8025/tcp)
+    echo "Open http://localhost:${inbox##*:}/ and look for $name@example.org"
+
 # Follow the manual instance's logs.
 logs: _engine
     @id="$("$ENGINE" ps -aq --filter "label=$DEV_LABEL")"; \
@@ -70,6 +97,8 @@ logs: _engine
 
 # Remove only this checkout's manual instance and its disposable test data.
 down: _engine
+    @mail="$("$ENGINE" ps -aq --filter "label=$INBOX_LABEL")"; \
+        if [[ -n "$mail" ]]; then "$ENGINE" rm -f "$mail"; fi
     @id="$("$ENGINE" ps -aq --filter "label=$DEV_LABEL")"; \
         if [[ -n "$id" ]]; then "$ENGINE" rm -f "$id"; fi
 
@@ -135,17 +164,17 @@ _engine:
     @"$ENGINE" info >/dev/null
 
 # Always create a new container. setup-realms.sh deletes and recreates its test realms.
-_run $mode $tag:
+_run $mode $tag $jar="":
     #!/usr/bin/env bash
     set -euo pipefail
     [[ "$tag" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] || { echo "Invalid image tag" >&2; exit 2; }
     options=()
     case "$mode" in
-        up)
+        up|live|candidate)
             port=${KC_PORT:-8080}
             [[ "$port" =~ ^[1-9][0-9]{0,4}$ && "$port" -le 65535 ]] || exit 2
             existing=$("$ENGINE" ps -aq --filter "label=$DEV_LABEL")
-            [[ -z "$existing" ]] || { echo "Already created. Use just restart $tag or just down." >&2; exit 1; }
+            [[ -z "$existing" ]] || { echo "Already running. Use just down first." >&2; exit 1; }
             options+=(--label "$DEV_LABEL" --name "freva-auth-local-$port")
             ;;
         test) port="" ;;  # Let the engine allocate an unused host port.
@@ -154,12 +183,37 @@ _run $mode $tag:
     folder="test-screenshots/$tag"
     mkdir -p "$folder"
     run=$(mktemp -d "$folder/run-XXXXXXXX")
+    args=(start --http-enabled=true --hostname-strict=false --db=dev-file)
+    mail=""
+    if [[ "$mode" == live || "$mode" == candidate ]]; then
+        command -v node >/dev/null || { echo 'Node.js is required for the local home profile field.' >&2; exit 1; }
+        inbox_port=${MAILPIT_PORT:-8025}
+        [[ "$inbox_port" =~ ^[1-9][0-9]{0,4}$ && "$inbox_port" -le 65535 && "$inbox_port" != "$port" ]] || exit 2
+        options+=(-p "127.0.0.1:$inbox_port:8025")
+        # Emails must link to the browser's port, even when kcadm uses container port 8080.
+        args=(start --http-enabled=true --hostname="http://localhost:$port" --db=dev-file --cache=local)
+    fi
+    if [[ "$mode" == live ]]; then
+        options+=(-v "$PWD/themes:/opt/keycloak/themes:ro,z")
+        args+=(--spi-theme--static-max-age=-1 --spi-theme--cache-themes=false --spi-theme--cache-templates=false)
+    else
+        artifact="$PWD/dist/freva-auth-themes-test.jar"
+        if [[ "$mode" == candidate ]]; then
+            [[ -f "$jar" ]] || { echo "Missing JAR: $jar" >&2; exit 2; }
+            artifact="$PWD/$run/candidate.jar"
+            cp -- "$jar" "$artifact"
+            chmod 644 "$artifact"
+            unzip -tq "$artifact"
+            unzip -p "$artifact" META-INF/keycloak-themes.json
+            sha256sum "$artifact"
+        fi
+        options+=(-v "$artifact:/opt/keycloak/providers/freva-auth-themes.jar:ro,Z")
+    fi
     echo "Keycloak $tag — output in $run"
     cid=$("$ENGINE" run -d "${options[@]}" --pull="${KC_PULL:-always}" \
         -p "127.0.0.1:$port:8080" \
         -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
-        -v "$PWD/dist/freva-auth-themes-test.jar:/opt/keycloak/providers/freva-auth-themes.jar:ro,Z" \
-        "quay.io/keycloak/keycloak:$tag" start --http-enabled=true --hostname-strict=false --db=dev-file)
+        "quay.io/keycloak/keycloak:$tag" "${args[@]}")
 
     finish() {
         local rc=$?
@@ -168,6 +222,7 @@ _run $mode $tag:
         sh scripts/test/check-log.sh < "$run/keycloak.log" || rc=1
         if (( rc != 0 )); then tail -n 200 "$run/keycloak.log" >&2; fi
         if [[ "$mode" == test || "$rc" != 0 ]]; then
+            if [[ -n "$mail" ]]; then "$ENGINE" rm -f "$mail" >/dev/null || rc=1; fi
             "$ENGINE" rm -f "$cid" >/dev/null || rc=1
         fi
         if [[ "$mode" == test && "$rc" == 0 ]]; then
@@ -178,6 +233,11 @@ _run $mode $tag:
     trap finish EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
+    if [[ "$mode" == live || "$mode" == candidate ]]; then
+        # Share loopback with Keycloak. Never publish SMTP on the host.
+        mail=$("$ENGINE" run -d --label "$INBOX_LABEL" --network="container:$cid" \
+            -e MP_SMTP_BIND_ADDR=127.0.0.1:1025 docker.io/axllent/mailpit:v1.27.4)
+    fi
     address=$("$ENGINE" port "$cid" 8080/tcp)
     [[ "$address" =~ ^127\.0\.0\.1:[0-9]+$ ]] || { echo "Unexpected port mapping: $address" >&2; exit 1; }
     export KC_URL="http://localhost:${address##*:}"
@@ -192,6 +252,25 @@ _run $mode $tag:
     # kcadm runs inside this disposable container. Ignore any host-side realm settings.
     KCADM="$ENGINE exec $cid /opt/keycloak/bin/kcadm.sh" KC_SERVER=http://localhost:8080 \
         KC_ADMIN=admin KC_ADMIN_PASSWORD=admin sh scripts/test/setup-realms.sh
+    if [[ -n "$mail" ]]; then
+        curl --noproxy '*' -fsS --max-time 5 "http://127.0.0.1:$inbox_port/" >/dev/null
+        kc=("$ENGINE" exec -i "$cid" /opt/keycloak/bin/kcadm.sh)
+        for theme in themes/*/; do
+            realm="test-$(basename "$theme")"
+            "${kc[@]}" update "realms/$realm" -n \
+                -s 'smtpServer={"host":"127.0.0.1","port":"1025","from":"no-reply@example.org","auth":"false","ssl":"false","starttls":"false"}'
+            # Keep Keycloak's default fields and add a multi-value field like the real realm.
+            "${kc[@]}" get users/profile -r "$realm" | node -e '
+                const profile = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+                if (!profile.attributes.some(a => a.name === "home")) {
+                    profile.attributes.push({name:"home",displayName:"home",multivalued:true,
+                        permissions:{view:["admin","user"],edit:["admin","user"]}});
+                }
+                console.log(JSON.stringify(profile));
+            ' | "${kc[@]}" update users/profile -r "$realm" -n -f -
+        done
+        echo "Mailpit: http://localhost:$inbox_port/   Send setup mail with just invite dkrz or just invite freva"
+    fi
     if [[ "$mode" == test ]]; then
         SCREENSHOT_DIR="$run" {{ pw }} scripts/test/check_themes.py
     else
