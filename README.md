@@ -10,26 +10,38 @@ page](https://freva-org.github.io/freva-auth-template/)
 
 ### Local test
 
+1. Install dependencies
+    - just
+    - uv
+    - docker/podman
+    - nodejs
+    - python3
 1. Clone the repository
    ```bash
    git clone https://github.com/FREVA-CLINT/freva-auth-template.git
    cd freva-auth-template
    ```
-
-2. Preview all themes locally using the renderer
-   ```bash
-   node scripts/render_ftl.js
+1. Use just to choose an action
+   ```console
+   just
+Available recipes:
+    browser                    # Install Chromium in the Playwright cache. CI and test do this automatically.
+    browser-deps               # Optional Linux system libraries for Chromium. May require sudo on Debian/Ubuntu.
+    build                      # Build the test JAR and tarball in dist/ and print the JAR descriptor.
+    check                      # Check parent themes using the same script as CI.
+    ci                         # Run both CI versions even if one fails. Build a local gallery on success.
+    default                    # List available recipes.
+    down                       # Remove only this checkout's manual instance and its disposable test data.
+    gallery $tag="latest"      # Turn a successful run's screenshots into a local gallery.
+    logs                       # Follow the manual instance's logs.
+    preview                    # Render the approximate HTML previews without starting Keycloak.
+    release $tag               # Package a local Git tag like release.yml, including stable filenames and checksums.
+    restart tag="latest"       # Rebuild and recreate the local instance with fresh test realms.
+    serve $port="8000"         # Serve the latest gallery over loopback. Stop with Ctrl-C.
+    serve-preview $port="8000" # Serve the static previews over loopback. Stop with Ctrl-C.
+    test tag="latest"          # Test the packaged JAR in a fresh container, e.g. just test 26.4
+    up tag="latest"            # Keep a local instance for manual testing. KC_PORT defaults to 8080
    ```
-
-3. preview in browser
-   ```bash
-   open preview-build/index.html
-   ```
-
-   This is only a rough static render (FreeMarker is faked with search and
-   replace) and is not published. For real screenshots from Keycloak see
-   "Tests" and "Gallery" below.
-
 
 ### Themes
 
