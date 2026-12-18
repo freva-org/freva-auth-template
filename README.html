@@ -131,31 +131,31 @@ stop following logs.</p>
 <tbody>
 <tr class="odd">
 <td>Admin console</td>
-<td><a href="http://localhost:8180/admin/">Admin</a></td>
+<td><a href="http://kc.localhost:8180/admin/">Admin</a></td>
 <td><code>admin</code> / <code>admin</code></td>
 </tr>
 <tr class="even">
 <td>DKRZ</td>
 <td><a
-href="http://localhost:8180/realms/test-dkrz/account/">test-dkrz</a></td>
+href="http://kc.localhost:8180/realms/test-dkrz/account/">test-dkrz</a></td>
 <td><code>test@example.org</code> / <code>test</code></td>
 </tr>
 <tr class="odd">
 <td>Freva</td>
 <td><a
-href="http://localhost:8180/realms/test-freva/account/">test-freva</a></td>
+href="http://kc.localhost:8180/realms/test-freva/account/">test-freva</a></td>
 <td><code>test@example.org</code> / <code>test</code></td>
 </tr>
 <tr class="even">
 <td>Captured mail</td>
-<td><a href="http://localhost:8025/">Mailpit</a></td>
+<td><a href="http://mail.localhost:8180/">Mailpit</a></td>
 <td>No login</td>
 </tr>
 </tbody>
 </table>
-<p>The default ports are <code>KC_PORT=8080</code> and
-<code>MAILPIT_PORT=8025</code>. Use the URLs printed at startup if your
-ports differ. Keycloak runs in production mode with loopback HTTP, a
+<p>Keycloak and Mailpit share <code>KC_PORT</code> (default <code>8080</code>).
+Use the URLs printed at startup if your port differs.
+Keycloak runs in production mode with loopback HTTP, a
 disposable H2 database and synthetic realms. Production LDAP, proxies
 and custom authentication flows are outside this setup.</p>
 <h3 id="exercise-a-theme">Exercise a theme</h3>
@@ -218,9 +218,9 @@ authorization code with PKCE (S256). Its only callback is
 <code>http://localhost:53100/callback</code>. The recipes run
 <code>py-oidc-auth-client</code> via <code>uvx</code> with a temporary
 token cache. For manual code entry, open <a
-href="http://localhost:8180/realms/test-dkrz/device">DKRZ device
+href="http://kc.localhost:8180/realms/test-dkrz/device">DKRZ device
 login</a> or <a
-href="http://localhost:8180/realms/test-freva/device">Freva device
+href="http://kc.localhost:8180/realms/test-freva/device">Freva device
 login</a> and enter the terminal code.</p>
 <p><strong>Smoke tests.</strong> Chromium opens registration and
 recovery forms, tries an invalid device code, checks denial returns

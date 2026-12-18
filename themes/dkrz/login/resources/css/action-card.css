@@ -159,11 +159,15 @@ label[for] {
 
 #kc-form-buttons .submit-button {
     width: 100%;
+    background-color: var(--brand-button);
 }
 
-.secondary-button:hover,
-#kc-form-buttons .submit-button:hover {
+.secondary-button:hover {
     background-color: #5a6268;
+}
+
+#kc-form-buttons .submit-button:hover {
+    background-color: var(--brand-button-hover);
 }
 
 #kc-form-buttons :is([name="cancel-aia"], [name="cancel"]) {

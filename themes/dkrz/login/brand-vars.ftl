@@ -8,6 +8,8 @@
 
             --brand-accent: ${properties.brandAccent!'#005092'};
             --brand-accent-hover: ${properties.brandAccentHover!'#003d70'};
+            --brand-button: ${properties.brandButton!properties.brandAccent!'#005092'};
+            --brand-button-hover: ${properties.brandButtonHover!properties.brandAccentHover!'#003d70'};
             --brand-accent-soft: ${properties.brandAccentSoft!'#e5eef5'};
             --brand-accent-ring: ${properties.brandAccentRing!'rgba(0, 80, 146, 0.2)'};
 

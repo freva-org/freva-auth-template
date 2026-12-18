@@ -56,6 +56,10 @@ def check_links(page: Page, issuer: str, prefix: str) -> None:
         expect(page.locator(form)).to_be_visible()
         expect(page.locator(".logo img")).to_be_visible()
         page.screenshot(path=SHOTS / f"{prefix}-{name}.png", full_page=True)
+        if name == "reset":
+            page.locator("#username").fill("dkrz-reset-test@example.com")
+            page.locator(f"{form} [type=submit]").click()
+            expect(page.get_by_role("status")).to_be_visible()
 
 
 def device_grant(page: Page, issuer: str, prefix: str, approve: bool) -> None:

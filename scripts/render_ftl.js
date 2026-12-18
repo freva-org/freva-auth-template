@@ -16,7 +16,7 @@ function processFtl(content, props = {}, resolveInclude = () => '') {
     .replace(/<#--[\s\S]*?-->/g, '')
     .replace(/<@[^>]+\/>/g, '<a class="passkey-button" href="#">Sign in with Passkey</a>')
     // Preview the local login form without expanding nested FreeMarker branches.
-    .replace(/<#if usernameHidden[^>]*>[\s\S]*?<#else>([\s\S]*?)<\/#if>/g, "$1")
+    .replace(/<#if (?:usernameHidden|login\.rememberMe\?\?)[^>]*>[\s\S]*?<#else>([\s\S]*?)<\/#if>/g, "$1")
     .replace(/\$\{\(login\.username[^}]*\}/g, "")
     .replace(/\$\{\(enableWebAuthnConditionalUI[^}]*\}/g, "username webauthn")
     .replace(/<#assign localLinks .*?>/g, "")

@@ -311,6 +311,12 @@
                     <div id="kc-error-message">
                         <p>${kcSanitize(message.summary)?no_esc}</p>
                     </div>
+                <#if message?has_content && message.type == 'success'>
+                    <p role="status">${kcSanitize(message.summary)?no_esc}</p>
+                <#elseif message?has_content>
+                    <div id="kc-error-message">
+                        <p>${kcSanitize(message.summary)?no_esc}</p>
+                    </div>
                 </#if>
                 
                 <div class="form-group">

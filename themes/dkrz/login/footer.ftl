@@ -2,7 +2,8 @@
      profile fields, validation, password controls and action URLs. -->
 <#macro content>
     <#local pages = ["login-update-profile", "login-update-password", "login-verify-email",
-                     "register", "login-reset-password", "login-oauth-grant"]>
+                     "register", "login-reset-password", "login-oauth-grant",
+                     "idp-review-user-profile", "error"]>
     <#if pages?seq_contains(pageId!'')>
         <style>
             <#include "brand-vars.ftl">
