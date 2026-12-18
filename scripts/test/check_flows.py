@@ -8,7 +8,7 @@ import secrets
 import sys
 from pathlib import Path
 from typing import Literal
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
@@ -61,11 +61,19 @@ def check_links(page: Page, issuer: str, prefix: str) -> None:
 def device_grant(page: Page, issuer: str, prefix: str, approve: bool) -> None:
     """Use the code entry screen for denial and the complete URL for approval."""
     oidc = f"{issuer}/protocol/openid-connect"
+    # Chromium resolves *.localhost internally. Playwright's API client uses
+    # the OS resolver, so connect to Caddy on loopback with the original Host.
+    endpoint = urlsplit(oidc)
+    headers: dict[str, str] = {}
+    if endpoint.scheme == "http" and endpoint.hostname == "kc.localhost" and endpoint.port:
+        headers["Host"] = endpoint.netloc
+        oidc = f"http://127.0.0.1:{endpoint.port}{endpoint.path}"
     verifier = secrets.token_urlsafe(48)
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     challenge = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
     start = page.request.post(
         f"{oidc}/auth/device",
+        headers=headers,
         form={
             "client_id": CLIENT,
             "scope": "openid profile email",
@@ -106,6 +114,7 @@ def device_grant(page: Page, issuer: str, prefix: str, approve: bool) -> None:
     # Submit one token request after the decision. Never log the response body.
     token = page.request.post(
         f"{oidc}/token",
+        headers=headers,
         form={
             "client_id": CLIENT,
             "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
@@ -126,7 +135,7 @@ def device_grant(page: Page, issuer: str, prefix: str, approve: bool) -> None:
         raise AssertionError(f"Approval did not issue an access token (HTTP {token.status})")
     access_token = field(result, "access_token")
     info = page.request.get(
-        f"{oidc}/userinfo", headers={"Authorization": f"Bearer {access_token}"}
+        f"{oidc}/userinfo", headers={**headers, "Authorization": f"Bearer {access_token}"}
     )
     if not info.ok or info.json().get("email") != EMAIL:
         raise AssertionError("UserInfo did not return the signed-in test user")

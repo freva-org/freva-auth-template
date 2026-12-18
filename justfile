@@ -4,6 +4,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 export ENGINE := env_var_or_default("CONTAINER_ENGINE", `if command -v docker >/dev/null; then echo docker; else echo podman; fi`)
 export DEV_LABEL := "org.freva.theme-checkout=" + justfile_directory()
 export INBOX_LABEL := "org.freva.theme-inbox=" + justfile_directory()
+export CADDY_LABEL := "org.freva.theme-caddy=" + justfile_directory()
 pw := "uv run --isolated --python 3.12 --with playwright python"
 
 _default:
@@ -11,7 +12,7 @@ _default:
 
 # ---- Dev -------------------------------------------------------------------
 
-# Start Keycloak and Mailpit. Edit themes live or pass a JAR for a release check.
+# Start Keycloak and Mailpit behind Caddy. Edit themes live or pass a JAR for a release check.
 [group('dev')]
 dev version="latest" jar="": _engine (_run "dev" version jar)
 
@@ -23,9 +24,10 @@ flow $action $theme="dkrz": _engine
     [[ "$theme" =~ ^[a-zA-Z0-9_-]+$ && -d "themes/$theme/login" ]] || { echo "Unknown theme: $theme" >&2; exit 2; }
     id=$("$ENGINE" ps -q --filter "label=$DEV_LABEL")
     [[ -n "$id" ]] || { echo 'Start Keycloak with just dev first.' >&2; exit 1; }
-    address=$("$ENGINE" port "$id" 8080/tcp)
+    address=$("$ENGINE" port "$id" 8081/tcp)
     [[ "$address" =~ ^127\.0\.0\.1:[0-9]+$ ]] || exit 1
-    export KC_URL="http://localhost:${address##*:}"
+    port=${address##*:}
+    export KC_URL="http://kc.localhost:$port"
     issuer="$KC_URL/realms/test-$theme"
     case "$action" in
         invite)
@@ -38,8 +40,7 @@ flow $action $theme="dkrz": _engine
             [[ -n "$user" ]] || exit 1
             printf '%s\n' '["UPDATE_PROFILE","VERIFY_PROFILE","VERIFY_EMAIL","UPDATE_PASSWORD"]' | \
                 "${kc[@]}" update "users/$user/execute-actions-email" -r "$realm" -n -f -
-            inbox=$("$ENGINE" port "$id" 8025/tcp)
-            echo "Open http://localhost:${inbox##*:}/ and look for $name@example.org"
+            echo "Open http://mail.localhost:$port/ and look for $name@example.org"
             ;;
         device|code)
             printf "\nLocal Keycloak login (%s)\n" "test-$theme" >&2
@@ -48,7 +49,10 @@ flow $action $theme="dkrz": _engine
             unset OIDC_CLIENT_SECRET
             cache=$(mktemp -d)
             trap 'rm -rf -- "$cache"' EXIT
-            UV_CACHE_DIR="$(uv cache dir)" XDG_CACHE_HOME="$cache" uvx --from py-oidc-auth-client oidc-auth \
+            # HTTPX can use Caddy directly even if libc cannot resolve *.localhost.
+            uv run --isolated --python 3.12 --with py-oidc-auth-client==2611.0.0 \
+                env -u ALL_PROXY -u all_proxy -u http_proxy -u no_proxy XDG_CACHE_HOME="$cache" \
+                HTTP_PROXY="http://$address" NO_PROXY=127.0.0.1 oidc-auth \
                 --discovery-url "$issuer" --client-id theme-test --app-name "theme-test-$theme" \
                 --flow "$action" --ports 53100 --force --timeout 300 --scope openid profile email
             ;;
@@ -67,9 +71,11 @@ logs: _engine
         [[ -n "$id" ]] || { echo 'Run just dev first.' >&2; exit 1; }; \
         "$ENGINE" logs -f "$id"
 
-# Remove this checkout's Keycloak and Mailpit containers, users and mail.
+# Remove this checkout's Caddy, Mailpit and Keycloak containers and test data.
 [group('dev')]
 down: _engine
+    @proxy="$("$ENGINE" ps -aq --filter "label=$CADDY_LABEL")"; \
+        if [[ -n "$proxy" ]]; then "$ENGINE" rm -fv "$proxy"; fi
     @mail="$("$ENGINE" ps -aq --filter "label=$INBOX_LABEL")"; \
         if [[ -n "$mail" ]]; then "$ENGINE" rm -f "$mail"; fi
     @id="$("$ENGINE" ps -aq --filter "label=$DEV_LABEL")"; \
@@ -165,10 +171,11 @@ _run $mode $tag $jar="":
     set -euo pipefail
     [[ "$tag" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] || { echo "Invalid image tag: $tag" >&2; exit 2; }
     options=()
-    port=""  # CI uses a fresh loopback port per run.
+    publish="127.0.0.1::8080"  # CI talks directly to a fresh Keycloak.
     if [[ "$mode" == dev ]]; then
         port=${KC_PORT:-8080}
         [[ "$port" =~ ^[1-9][0-9]{0,4}$ && "$port" -le 65535 ]] || exit 2
+        publish="127.0.0.1:$port:8081"  # Only Caddy faces the host.
         existing=$("$ENGINE" ps -aq --filter "label=$DEV_LABEL")
         [[ -z "$existing" ]] || { echo "Already running. Use just down first." >&2; exit 1; }
         options+=(--label "$DEV_LABEL" --name "freva-auth-local-$port")
@@ -180,13 +187,13 @@ _run $mode $tag $jar="":
     run=$(mktemp -d "$folder/run-XXXXXXXX")
     args=(start --http-enabled=true --hostname-strict=false --db=dev-file)
     mail=""
+    proxy=""
     if [[ "$mode" == dev ]]; then
         command -v node >/dev/null || { echo 'Node.js is required for the local home profile field.' >&2; exit 1; }
-        inbox_port=${MAILPIT_PORT:-8025}
-        [[ "$inbox_port" =~ ^[1-9][0-9]{0,4}$ && "$inbox_port" -le 65535 && "$inbox_port" != "$port" ]] || exit 2
-        options+=(-p "127.0.0.1:$inbox_port:8025")
-        # Emails must link to the browser's port, even when kcadm uses container port 8080.
-        args=(start --http-enabled=true --hostname="http://localhost:$port" --db=dev-file --cache=local)
+        [[ -f scripts/test/Caddyfile ]] || { echo 'Missing scripts/test/Caddyfile' >&2; exit 1; }
+        export KC_URL="http://kc.localhost:$port"
+        args=(start --http-enabled=true --http-host=127.0.0.1 --hostname="$KC_URL"
+              --proxy-headers=xforwarded --db=dev-file --cache=local)
     fi
     if [[ "$mode" == dev && -z "$jar" ]]; then
         sh scripts/check-parents.sh
@@ -207,7 +214,7 @@ _run $mode $tag $jar="":
     fi
     echo "Keycloak $tag - output in $run"
     cid=$("$ENGINE" run -d "${options[@]}" --pull="${KC_PULL:-always}" \
-        -p "127.0.0.1:$port:8080" \
+        -p "$publish" \
         -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
         "quay.io/keycloak/keycloak:$tag" "${args[@]}")
 
@@ -218,6 +225,10 @@ _run $mode $tag $jar="":
         sh scripts/test/check-log.sh < "$run/keycloak.log" || rc=1
         if (( rc != 0 )); then tail -n 200 "$run/keycloak.log" >&2; fi
         if [[ "$mode" == test || "$rc" != 0 ]]; then
+            if [[ -n "$proxy" ]]; then
+                "$ENGINE" logs "$proxy" > "$run/caddy.log" 2>&1 || true
+                "$ENGINE" rm -fv "$proxy" >/dev/null || rc=1
+            fi
             if [[ -n "$mail" ]]; then "$ENGINE" rm -f "$mail" >/dev/null || rc=1; fi
             "$ENGINE" rm -f "$cid" >/dev/null || rc=1
         fi
@@ -229,19 +240,25 @@ _run $mode $tag $jar="":
     trap finish EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
+    resolve=()
     if [[ "$mode" == dev ]]; then
-        # Share loopback with Keycloak. Never publish SMTP on the host.
+        # Share the network namespace. The two upstreams and SMTP bind only to loopback.
         mail=$("$ENGINE" run -d --label "$INBOX_LABEL" --network="container:$cid" \
-            -e MP_SMTP_BIND_ADDR=127.0.0.1:1025 docker.io/axllent/mailpit:v1.27.4)
+            -e MP_SMTP_BIND_ADDR=127.0.0.1:1025 -e MP_UI_BIND_ADDR=127.0.0.1:8025 \
+            docker.io/axllent/mailpit:v1.27.4)
+        proxy=$("$ENGINE" run -d --label "$CADDY_LABEL" --network="container:$cid" \
+            -v "$PWD/scripts/test/Caddyfile:/etc/caddy/Caddyfile:ro,Z" docker.io/library/caddy:2.10.2-alpine)
+        resolve=(--resolve "kc.localhost:$port:127.0.0.1" --resolve "mail.localhost:$port:127.0.0.1")
+    else
+        address=$("$ENGINE" port "$cid" 8080/tcp)
+        [[ "$address" =~ ^127\.0\.0\.1:[0-9]+$ ]] || { echo "Unexpected port mapping: $address" >&2; exit 1; }
+        export KC_URL="http://localhost:${address##*:}"
     fi
-    address=$("$ENGINE" port "$cid" 8080/tcp)
-    [[ "$address" =~ ^127\.0\.0\.1:[0-9]+$ ]] || { echo "Unexpected port mapping: $address" >&2; exit 1; }
-    export KC_URL="http://localhost:${address##*:}"
     for ((attempt=0; attempt<90; attempt++)); do
-        if curl --noproxy '*' -fs --max-time 3 "$KC_URL/realms/master" >/dev/null; then break; fi
+        if curl --noproxy '*' "${resolve[@]}" -fs --max-time 3 "$KC_URL/realms/master" >/dev/null; then break; fi
         sleep 2
     done
-    curl --noproxy '*' -fsS --max-time 5 "$KC_URL/realms/master" >/dev/null
+    curl --noproxy '*' "${resolve[@]}" -fsS --max-time 5 "$KC_URL/realms/master" >/dev/null
     "$ENGINE" exec "$cid" /opt/keycloak/bin/kc.sh --version \
         | sed -n 's/^Keycloak //p' | sed -n '1p' > "$run/keycloak-version.txt"
     test -s "$run/keycloak-version.txt"
@@ -249,7 +266,7 @@ _run $mode $tag $jar="":
     KCADM="$ENGINE exec $cid /opt/keycloak/bin/kcadm.sh" KC_SERVER=http://localhost:8080 \
         KC_ADMIN=admin KC_ADMIN_PASSWORD=admin sh scripts/test/setup-realms.sh
     if [[ -n "$mail" ]]; then
-        curl --noproxy '*' -fsS --max-time 5 "http://127.0.0.1:$inbox_port/" >/dev/null
+        curl --noproxy '*' "${resolve[@]}" -fsS --max-time 5 "http://mail.localhost:$port/api/v1/messages" >/dev/null
         kc=("$ENGINE" exec -i "$cid" /opt/keycloak/bin/kcadm.sh)
         for theme in themes/*/; do
             realm="test-$(basename "$theme")"
@@ -265,7 +282,7 @@ _run $mode $tag $jar="":
                 console.log(JSON.stringify(profile));
             ' | "${kc[@]}" update users/profile -r "$realm" -n -f -
         done
-        echo "Mailpit: http://localhost:$inbox_port/   Send setup mail with just flow invite dkrz or just flow invite freva"
+        echo "Mailpit: http://mail.localhost:$port/   Send setup mail with just flow invite dkrz or just flow invite freva"
     fi
     if [[ "$mode" == test ]]; then
         SCREENSHOT_DIR="$run" {{ pw }} scripts/test/check_themes.py

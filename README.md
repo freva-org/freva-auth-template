@@ -8,7 +8,7 @@ Run `just` in the repository root to list the six recipes.
 
 | Group | Commands |
 | --- | --- |
-| [Dev](#dev) | `just dev` starts Keycloak and Mailpit. Use `just flow` to test a theme, `just logs` to follow the server and `just down` to remove the instance. |
+| [Dev](#dev) | `just dev` starts Keycloak and Mailpit behind Caddy. Use `just flow` to test a theme, `just logs` to follow the server and `just down` to remove the instance. |
 | [Release / CI](#release--ci) | Run `just ci` to reproduce GitHub checks or `just release TAG` to build local archives from a Git tag. |
 
 On Linux, install `just`, Bash, Git, GNU coreutils and tar, zip and unzip.
@@ -22,6 +22,8 @@ to prefer Podman when both engines are installed.
 ### Start Keycloak
 
 Use the version running in production. Omitting the version selects `latest`.
+Caddy runs as a container alongside Keycloak and Mailpit. Both web interfaces
+share **one loopback HTTP port**. The example uses port 8180.
 
 ```bash
 export KC_VERSION=26.8.3
@@ -35,15 +37,35 @@ Use `just logs` in another terminal. Press Ctrl-C to stop following logs.
 
 | Service | Example URL | Username / password |
 | --- | --- | --- |
-| Admin console | [Admin](http://localhost:8180/admin/) | `admin` / `admin` |
-| DKRZ | [test-dkrz](http://localhost:8180/realms/test-dkrz/account/) | `test@example.org` / `test` |
-| Freva | [test-freva](http://localhost:8180/realms/test-freva/account/) | `test@example.org` / `test` |
-| Captured mail | [Mailpit](http://localhost:8025/) | No login |
+| Admin console | [Admin](http://kc.localhost:8180/admin/) | `admin` / `admin` |
+| DKRZ | [test-dkrz](http://kc.localhost:8180/realms/test-dkrz/account/) | `test@example.org` / `test` |
+| Freva | [test-freva](http://kc.localhost:8180/realms/test-freva/account/) | `test@example.org` / `test` |
+| Captured mail | [Mailpit](http://mail.localhost:8180/) | No login |
 
-The default ports are `KC_PORT=8080` and `MAILPIT_PORT=8025`. Use the URLs
-printed at startup if your ports differ. Keycloak runs in production mode
-with loopback HTTP, a disposable H2 database and synthetic realms. Production
-LDAP, proxies and custom authentication flows are outside this setup.
+Set `KC_PORT` once for both addresses. The default is 8080. Open the
+hostnames printed by `just dev`. Caddy rejects requests to bare
+`localhost` and other unrecognised hosts. The old `MAILPIT_PORT`
+setting is no longer used.
+
+[The Caddyfile](scripts/test/Caddyfile) routes `kc.localhost` to Keycloak
+and `mail.localhost` to Mailpit. The three containers share a network
+namespace. Only Caddy's listener is published on the host. SMTP and both
+upstream HTTP listeners stay internal. Keycloak uses its external URL for
+OIDC discovery, browser redirects and invitation links. The CLI's temporary
+callback on localhost:53100 is separate.
+
+Modern browsers resolve these local names automatically. The recipes also
+work when the system resolver cannot resolve them. For example, to check
+the issuer from a shell without adding hosts entries, run
+
+```bash
+curl --noproxy '*' --resolve "kc.localhost:${KC_PORT:-8080}:127.0.0.1" \
+  "http://kc.localhost:${KC_PORT:-8080}/realms/test-dkrz/.well-known/openid-configuration"
+```
+
+This setup uses a disposable H2 database and synthetic realms. Production
+LDAP, TLS termination and custom authentication flows are outside its scope.
+`just ci` still connects directly to each temporary Keycloak, as GitHub does.
 
 ### Exercise a theme
 
@@ -74,9 +96,9 @@ realms keep the URLs configured in `theme.properties`.
 **Public client.** Both realms have a `theme-test` client with consent,
 device authorization and authorization code with PKCE (S256). Its only
 callback is `http://localhost:53100/callback`. The recipes run
-`py-oidc-auth-client` via `uvx` with a temporary token cache. For manual
-code entry, open [DKRZ device login](http://localhost:8180/realms/test-dkrz/device)
-or [Freva device login](http://localhost:8180/realms/test-freva/device)
+`py-oidc-auth-client` via `uv run` with a temporary token cache. For manual
+code entry, open [DKRZ device login](http://kc.localhost:8180/realms/test-dkrz/device)
+or [Freva device login](http://kc.localhost:8180/realms/test-freva/device)
 and enter the terminal code.
 
 **Smoke tests.** Chromium opens registration and recovery forms, tries an
