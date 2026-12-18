@@ -1,4 +1,4 @@
-/* Shared by the email confirmation, profile and password screens. */
+/* Shared by account setup, password recovery and device consent. */
 body {
     min-height: 100vh;
     display: flex;
@@ -166,15 +166,26 @@ label[for] {
     background-color: #5a6268;
 }
 
-#kc-form-buttons [name="cancel-aia"] {
+#kc-form-buttons :is([name="cancel-aia"], [name="cancel"]) {
     color: var(--text);
     background: var(--surface-hover);
     border: 1px solid var(--border);
 }
 
-#kc-form-buttons [name="cancel-aia"]:hover,
+#kc-form-buttons :is([name="cancel-aia"], [name="cancel"]):hover,
 .input-wrapper button[type="button"]:not([data-password-toggle]):hover {
     background-color: var(--brand-accent-soft);
+}
+
+#kc-oauth ul {
+    padding-inline-start: 1.5em;
+    margin-block: 12px;
+    line-height: 1.6;
+}
+
+#kc-info {
+    margin-top: 16px;
+    color: var(--text-secondary);
 }
 
 :focus-visible {

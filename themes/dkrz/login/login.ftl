@@ -3,6 +3,8 @@
      form action: https://host[/auth]/realms/<realm> -->
 <#assign realmBaseUrl = url.loginAction?keep_before("/login-actions/")>
 <#assign accountUrl = realmBaseUrl + "/account">
+<#-- Only disposable test realms opt into local registration and reset. -->
+<#assign localLinks = (realm.attributes.frevaLocalLinks!'false') == 'true'>
 <!DOCTYPE html>
 <html>
 <head>
@@ -330,7 +332,7 @@
                             </#if>
                         </div>
                     <#else>
-                        <input tabindex="1" id="username" name="username" value="${(login.username!(auth.attemptedUsername)!'')}" type="text" placeholder="Username" autofocus autocomplete="${(enableWebAuthnConditionalUI?has_content)?then('username webauthn', 'username')}" />
+                        <input tabindex="1" id="username" name="username" value="${(login.username!(auth.attemptedUsername)!'')}" type="text" placeholder="${realm.registrationEmailAsUsername?then(msg('email'), msg('username'))}" autofocus autocomplete="${(enableWebAuthnConditionalUI?has_content)?then('username webauthn', 'username')}" />
                     </#if>
                 </div>
                 
@@ -350,7 +352,9 @@
                 </#if>
                 <input type="hidden" id="id-hidden-input" name="credentialId" <#if auth.selectedCredential?has_content>value="${auth.selectedCredential}"</#if>/>
                 
-                <a href="${properties.passwordResetUrl}" class="forgot-password">Forgot password?</a>
+                <#if !localLinks || realm.resetPasswordAllowed>
+                    <a href="<#if localLinks>${url.loginResetCredentialsUrl}<#else>${properties.passwordResetUrl}</#if>" class="forgot-password">Forgot password?</a>
+                </#if>
                 
                 <button tabindex="4" class="submit-button" type="submit">Sign In</button>
             </form>
@@ -401,10 +405,11 @@
                 </div>
             </#if>
             
-            <div class="register-link">
-                Don't have an account? <a tabindex="5" href="${properties.registerUrl}">Sign up</a>
-            </div>
-            
+            <#if !localLinks || realm.registrationAllowed>
+                <div class="register-link">
+                    Don't have an account? <a tabindex="5" href="<#if localLinks>${url.registrationUrl}<#else>${properties.registerUrl}</#if>">Sign up</a>
+                </div>
+            </#if>
             <div class="footer">
                 <a href="mailto:${properties.supportEmail}?subject=Authentication%20Issue">Customer Support</a>
                 <a href="${accountUrl}">Manage account</a>

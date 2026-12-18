@@ -1,7 +1,7 @@
 """Check that every theme in themes/ loads and renders in a real Keycloak.
 
 Expects the realms from setup-realms.sh (one "test-<theme>" realm per
-theme, user test/test). For each theme, in light and dark mode:
+theme, user test@example.org/test). For each theme, in light and dark mode:
 
 - the login page is served from that theme (not a fallback),
 - the page title is the theme's brandTitle,
@@ -9,7 +9,8 @@ theme, user test/test). For each theme, in light and dark mode:
 - a wrong password followed by the right one still logs in,
 - the account console loads with the theme's styles,
 - profile and password forms render and submit at first login,
-- the logout page renders,
+- registration and reset links, device approval and denial work,
+- confirming logout ends the browser session,
 - no JavaScript errors occur.
 
 Screenshots go to SCREENSHOT_DIR (default: test-screenshots/).
@@ -24,6 +25,8 @@ from pathlib import Path
 from typing import Literal
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
+
+from check_flows import SCHEMES, check_flows, confirm_logout
 
 REPO = Path(__file__).resolve().parents[2]
 KC_URL = os.environ.get("KC_URL", "http://localhost:8080").rstrip("/")
@@ -86,7 +89,7 @@ def check_first_login(
     try:
         page = context.new_page()
         page.goto(f"{KC_URL}/realms/{realm}/account/")
-        page.fill("#username", f"first-{scheme}")
+        page.fill("#username", f"first-{scheme}@example.org")
         page.fill("#password", "initial-test")
         page.locator("#kc-form-login [type=submit]").click()
         # Keycloak may request these actions in either order.
@@ -176,7 +179,7 @@ def check_theme(
 
     # Wrong password first: the form must keep sending the username, or
     # the next attempt fails with user_not_found even with the right password
-    page.fill("#username", "test")
+    page.fill("#username", "test@example.org")
     page.fill("#password", "wrong-password")
     page.click("button[type=submit], input[type=submit]")
     page.wait_for_selector("#kc-form-login", timeout=30_000)
@@ -186,7 +189,7 @@ def check_theme(
             f"{tag} username field still submitted after a wrong password",
         )
     if page.locator("input[name=username]").count() and not page.input_value("input[name=username]"):
-        page.fill("input[name=username]", "test")
+        page.fill("input[name=username]", "test@example.org")
 
     # Account console (second attempt, correct password)
     page.fill("#password", "test")
@@ -213,9 +216,12 @@ def check_theme(
             f"{tag} logout page served from theme '{theme}'",
         )
 
+    confirm_logout(page, f"{KC_URL}/realms/{realm}")
+    print(f"  ok    {tag} logout returned to login")
     fails.check(not errors, f"{tag} no JavaScript errors" + (f": {errors}" if errors else ""))
     context.close()
 
+    check_flows(browser, theme, scheme)
     check_first_login(browser, theme, scheme)
     print(f"  ok    {tag} first-login profile and password changes")
 
@@ -227,7 +233,7 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for theme in themes:
-            for scheme in ("light", "dark"):
+            for scheme in SCHEMES:
                 print(f"{theme} ({scheme})")
                 try:
                     check_theme(browser, theme, scheme, fails)
