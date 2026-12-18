@@ -1,0 +1,18 @@
+/* Keycloak forms inherited from base use the shared styles.css. */
+.submit-button {
+    background-color: #b23ca4;
+    color: #fff;
+}
+
+.submit-button:hover,
+.submit-button:focus-visible,
+.submit-button:active {
+    background-color: #972f8b;
+}
+
+.subtitle,
+.divider,
+.footer,
+.footer a {
+    color: #6b6b6b;
+}

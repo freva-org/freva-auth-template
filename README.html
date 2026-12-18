@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FREVA Authentication Theme · README</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--text:#202733;--muted:#526177;--accent:#005092;--line:#d6dfe8;--soft:#f3f6fa;--brand:#a02f91}
+@media(prefers-color-scheme:dark){:root{--bg:#16191e;--text:#e7eaf0;--muted:#b0bbca;--accent:#8fc9fa;--line:#39424d;--soft:#20262e;--brand:#eb93dd}}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 4vw;max-width:1300px;font:16px/1.65 system-ui,sans-serif;color:var(--text);background:var(--bg)}
+header{display:flex;align-items:center;gap:14px;padding:22px 0;border-bottom:1px solid var(--line);font-size:14px;font-weight:650;color:var(--muted)}
+header b{font-size:18px;letter-spacing:1px;color:var(--brand)}
+.wrap{display:grid;grid-template-columns:255px minmax(0,1fr);gap:clamp(34px,6vw,88px)}
+nav{position:sticky;top:0;align-self:start;padding:28px 8px 40px 0;max-height:100vh;overflow:auto;font-size:14px;line-height:1.45}
+nav ul{margin:0;list-style:none;padding:0}nav li{margin:10px 0}nav ul ul ul ul{padding-left:12px;border-left:1px solid var(--line)}
+nav a{color:var(--muted);text-decoration:none}nav a:hover,nav a.active{color:var(--accent);text-decoration:underline}
+nav>ul>li>a,nav>ul>li>ul>li>ul>li>a{font-weight:650;color:var(--text)}
+article{min-width:0;max-width:810px;padding:34px 0 90px;overflow-wrap:anywhere}
+h1,h2,h3,h4,h5{line-height:1.25;scroll-margin-top:24px;margin:1.6em 0 .65em;letter-spacing:-.02em}
+h1{font-size:clamp(30px,4vw,42px);margin-top:0}h2{font-size:28px}h3{font-size:24px;border-bottom:1px solid var(--line);padding-bottom:10px}h4{font-size:21px;color:var(--accent)}h5{font-size:18px}
+p{margin:1em 0}article li{margin:.5em 0}article ul,article ol{padding-left:1.5em}
+a{color:var(--accent);text-underline-offset:3px}
+code{font:0.9em/1.55 ui-monospace,monospace;background:var(--soft);border-radius:4px;padding:.13em .25em}
+pre{background:var(--soft);padding:16px;border-radius:6px;border-left:3px solid var(--accent);overflow:auto}pre code{padding:0}
+table{width:100%;border-collapse:collapse;font-size:.93em}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}th{background:var(--soft)}
+@media(max-width:850px){.wrap{display:block}nav{position:static;max-height:none;padding:10px 0;border-bottom:1px solid var(--line)}nav ul ul ul ul{display:none}nav>ul>li>ul>li>ul{display:flex;flex-wrap:wrap;gap:5px 16px}nav li{margin:3px 0}nav>ul>li>a,nav>ul>li>ul>li>a{display:none}td,th{padding:6px;font-size:13px}article{padding-top:24px}}
+@media print{nav,header{display:none}.wrap{display:block}pre{white-space:pre-wrap}pre,table{break-inside:avoid}h1,h2,h3,h4,h5{break-after:avoid}}
+</style>
+</head>
+<body>
+<header><b>FREVA</b> freva-auth-template / README</header>
+<div class="wrap"><nav aria-label="Contents"><ul>
+<li><a href="#freva-authentication-themes"
+id="toc-freva-authentication-themes">Freva authentication themes</a>
+<ul>
+<li><a href="#dev" id="toc-dev">Dev</a>
+<ul>
+<li><a href="#start-keycloak" id="toc-start-keycloak">Start
+Keycloak</a></li>
+<li><a href="#exercise-a-theme" id="toc-exercise-a-theme">Exercise a
+theme</a></li>
+</ul></li>
+<li><a href="#release--ci" id="toc-release--ci">Release / CI</a>
+<ul>
+<li><a href="#run-the-github-checks-locally"
+id="toc-run-the-github-checks-locally">Run the GitHub checks
+locally</a></li>
+<li><a href="#build-a-tagged-release"
+id="toc-build-a-tagged-release">Build a tagged release</a></li>
+<li><a href="#test-the-release-jar" id="toc-test-the-release-jar">Test
+the release JAR</a></li>
+</ul></li>
+<li><a href="#themes" id="toc-themes">Themes</a></li>
+<li><a href="#deployment" id="toc-deployment">Deployment</a>
+<ul>
+<li><a href="#option-a-jar-in-providers"
+id="toc-option-a-jar-in-providers">Option A: JAR in
+<code>providers/</code></a></li>
+<li><a href="#option-b-folders-in-themes"
+id="toc-option-b-folders-in-themes">Option B: folders in
+<code>themes/</code></a></li>
+<li><a href="#option-c-from-a-git-clone-theme-development"
+id="toc-option-c-from-a-git-clone-theme-development">Option C: from a
+git clone (theme development)</a></li>
+<li><a href="#docker--podman" id="toc-docker--podman">Docker /
+Podman</a></li>
+<li><a href="#activating-the-themes"
+id="toc-activating-the-themes">Activating the themes</a></li>
+</ul></li>
+<li><a href="#adding-a-theme-for-another-service"
+id="toc-adding-a-theme-for-another-service">Adding a theme for another
+service</a></li>
+<li><a href="#passkeys" id="toc-passkeys">Passkeys</a></li>
+</ul></li>
+</ul></nav>
+<article><h1 id="freva-authentication-themes">Freva authentication
+themes</h1>
+<p>Keycloak login and account themes for DKRZ and Freva. <a
+href="https://freva-org.github.io/freva-auth-template/">Browse the
+gallery</a> or <a href="#deployment">deploy a release</a>.</p>
+<p>Run <code>just</code> in the repository root to list the six
+recipes.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Group</th>
+<th>Commands</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="#dev">Dev</a></td>
+<td><code>just dev</code> starts Keycloak and Mailpit. Use
+<code>just flow</code> to test a theme, <code>just logs</code> to follow
+the server and <code>just down</code> to remove the instance.</td>
+</tr>
+<tr class="even">
+<td><a href="#release--ci">Release / CI</a></td>
+<td>Run <code>just ci</code> to reproduce GitHub checks or
+<code>just release TAG</code> to build local archives from a Git
+tag.</td>
+</tr>
+</tbody>
+</table>
+<p>On Linux, install <code>just</code>, Bash, Git, GNU coreutils and
+tar, zip and unzip. For local Keycloak and browser tests, also install
+Docker or Podman, curl, Node.js and <code>uv</code>. The recipes use
+<code>uv</code> to run Python 3.12 and the test tools. Chromium needs
+its host system libraries. Set <code>CONTAINER_ENGINE=podman</code> to
+prefer Podman when both engines are installed.</p>
+<h2 id="dev">Dev</h2>
+<h3 id="start-keycloak">Start Keycloak</h3>
+<p>Use the version running in production. Omitting the version selects
+<code>latest</code>.</p>
+<pre class="bash"><code>export KC_VERSION=26.8.3
+export KC_PORT=8180
+just dev &quot;$KC_VERSION&quot;</code></pre>
+<p>Edit templates and styles under <code>themes/</code> and refresh the
+browser. The container mounts the checkout read-only and disables theme
+caching. Use <code>just logs</code> in another terminal. Press Ctrl-C to
+stop following logs.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Service</th>
+<th>Example URL</th>
+<th>Username / password</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Admin console</td>
+<td><a href="http://kc.localhost:8180/admin/">Admin</a></td>
+<td><code>admin</code> / <code>admin</code></td>
+</tr>
+<tr class="even">
+<td>DKRZ</td>
+<td><a
+href="http://kc.localhost:8180/realms/test-dkrz/account/">test-dkrz</a></td>
+<td><code>test@example.org</code> / <code>test</code></td>
+</tr>
+<tr class="odd">
+<td>Freva</td>
+<td><a
+href="http://kc.localhost:8180/realms/test-freva/account/">test-freva</a></td>
+<td><code>test@example.org</code> / <code>test</code></td>
+</tr>
+<tr class="even">
+<td>Captured mail</td>
+<td><a href="http://mail.localhost:8180/">Mailpit</a></td>
+<td>No login</td>
+</tr>
+</tbody>
+</table>
+<p>Keycloak and Mailpit share <code>KC_PORT</code> (default <code>8080</code>).
+Use the URLs printed at startup if your port differs.
+Keycloak runs in production mode with loopback HTTP, a
+disposable H2 database and synthetic realms. Production LDAP, proxies
+and custom authentication flows are outside this setup.</p>
+<h3 id="exercise-a-theme">Exercise a theme</h3>
+<p>Use <code>dkrz</code> (default) or <code>freva</code> as the last
+argument. The commands discover the running instance's port
+automatically.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Command</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>just flow invite dkrz</code></td>
+<td>Open the new message in Mailpit and follow the account update link
+in a private window.</td>
+</tr>
+<tr class="even">
+<td><code>just flow device dkrz</code></td>
+<td>Follow the device link, sign in, approve access and wait for the CLI
+to finish.</td>
+</tr>
+<tr class="odd">
+<td><code>just flow code freva</code></td>
+<td>Complete browser login with PKCE. Keep port 53100 free for the
+callback.</td>
+</tr>
+<tr class="even">
+<td><code>just flow logout freva</code></td>
+<td>Open the printed URL in the same browser profile, confirm logout and
+revisit the account page. It should ask you to sign in again.</td>
+</tr>
+<tr class="odd">
+<td><code>just flow smoke freva</code></td>
+<td>Run repeatable Chromium tests in light and dark mode. Inspect
+<code>test-screenshots/manual/</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Invitations.</strong> Check that the confirmation page lists
+Update Profile, Verify Profile, Verify Email and Update Password. Select
+<strong>Click here to proceed</strong> and complete both forms. Try
+<strong>Add value</strong> on the <code>home</code> field. Keycloak can
+ask for profile and password in either order and may satisfy
+verification without a separate screen. Each invitation creates a fresh
+user.</p>
+<p><strong>Realm settings.</strong> Registration, password reset,
+Remember me, passkeys, email as username, login with email and email
+verification are enabled. Duplicate emails are disabled. The shared user
+is already verified. Use a fresh address for sign-up and password
+recovery to preserve the test password. The
+<code>frevaLocalLinks=true</code> realm attribute keeps those links
+local. Other realms keep the URLs configured in
+<code>theme.properties</code>.</p>
+<p><strong>Public client.</strong> Both realms have a
+<code>theme-test</code> client with consent, device authorization and
+authorization code with PKCE (S256). Its only callback is
+<code>http://localhost:53100/callback</code>. The recipes run
+<code>py-oidc-auth-client</code> via <code>uvx</code> with a temporary
+token cache. For manual code entry, open <a
+href="http://kc.localhost:8180/realms/test-dkrz/device">DKRZ device
+login</a> or <a
+href="http://kc.localhost:8180/realms/test-freva/device">Freva device
+login</a> and enter the terminal code.</p>
+<p><strong>Smoke tests.</strong> Chromium opens registration and
+recovery forms, tries an invalid device code, checks denial returns
+<code>access_denied</code>, approves a fresh request and checks the
+email returned by UserInfo. It also checks login with Remember me and
+confirms logout ends the browser session. These checks leave the
+first-login users untouched and send no mail.</p>
+<p><strong>Run <code>just down</code> to remove this checkout's
+containers, test users and inbox.</strong> Do this before switching
+between live edits and a packaged JAR.</p>
+<h2 id="release--ci">Release / CI</h2>
+<h3 id="run-the-github-checks-locally">Run the GitHub checks
+locally</h3>
+<pre class="bash"><code>just ci           # Full matrix from .github/workflows/test.yml
+just ci 26.8.3    # Optional shortcut for one Keycloak image</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th>GitHub workflow</th>
+<th>Local steps</th>
+<th>Where to look</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://github.com/freva-org/freva-auth-template/blob/bug-fixes/.github/workflows/preview.yml">preview.yml</a></td>
+<td>Render the static HTML preview with Node.js.</td>
+<td><code>preview-build/index.html</code></td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/freva-org/freva-auth-template/blob/bug-fixes/.github/workflows/test.yml">test.yml</a></td>
+<td>Check parent themes and empty templates, build the test JAR and
+tarball, print the JAR descriptor.</td>
+<td><code>dist/freva-auth-themes-test.*</code></td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/freva-org/freva-auth-template/blob/bug-fixes/.github/workflows/test.yml">test.yml</a></td>
+<td>Start a fresh Keycloak per version with only the JAR. Create realms,
+run Playwright, check logs and remove each container.</td>
+<td><code>test-screenshots/&lt;version&gt;/run-*/</code></td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/freva-org/freva-auth-template/blob/bug-fixes/.github/workflows/test.yml">test.yml</a></td>
+<td>Generate a local gallery after successful tests.</td>
+<td><code>dist/gallery/latest/index.html</code> or
+<code>dist/gallery/&lt;version&gt;/index.html</code></td>
+</tr>
+</tbody>
+</table>
+<p>The full run reads <code>latest</code>, <code>26.4</code>,
+<code>26.6</code> and <code>26.8</code> from the workflow. It runs them
+sequentially and reports failures together. Each run prints its own
+output directory. The <code>current</code> link points to the last
+successful run for that version. Open the gallery directly in a
+browser.</p>
+<p>CI runs the smoke checks for every theme and also checks branding,
+passkey links, recovery after a wrong password, first-login profile and
+password changes, and the account console. Only GitHub uploads artifacts
+and publishes the gallery to GitHub Pages after a successful run on
+<code>main</code>.</p>
+<h3 id="build-a-tagged-release">Build a tagged release</h3>
+<pre class="bash"><code>TAG=v2612.0.0
+just release &quot;$TAG&quot;</code></pre>
+<p>Like <a href="https://github.com/freva-org/freva-auth-template/blob/bug-fixes/.github/workflows/release.yml">release.yml</a>, this
+uses the current build scripts and reads <code>themes/</code> from the
+specified Git tag. If the tag is missing, fetch it with
+<code>git fetch origin tag "$TAG"</code> or create a local test tag on
+the intended commit. Uncommitted edits are excluded. The recipe does not
+create or push tags, publish releases or upload files.</p>
+<p>Inspect <code>dist/release-2612.0.0/</code> for the versioned JAR and
+tarball, the stable copies <code>freva-auth-themes.jar</code> and
+<code>freva-auth-themes.tar.gz</code>, and <code>SHA256SUMS</code>. The
+recipe verifies the archives and checksums locally.</p>
+<h3 id="test-the-release-jar">Test the release JAR</h3>
+<p>Use the production Keycloak version and the tag you built. The first
+command removes any previous development instance and its inbox.</p>
+<pre class="bash"><code>just down
+KC_VERSION=26.8.3
+TAG=v2612.0.0
+JAR=&quot;dist/release-${TAG#v}/freva-auth-themes.jar&quot;
+just dev &quot;$KC_VERSION&quot; &quot;$JAR&quot;
+just flow smoke dkrz
+just flow smoke freva
+just flow invite dkrz
+just flow invite freva</code></pre>
+<p>With a JAR argument, <code>just dev</code> copies the file, prints
+its SHA-256 digest and starts Keycloak with normal theme caching.
+Further edits to the checkout have no effect on the running instance.
+Complete both invitations in Mailpit, then run
+<code>sha256sum "$JAR"</code> and <code>just down</code>.</p>
+<p>Give the operator the tested JAR or a pinned release URL, the digest
+and the Keycloak version. If the published asset has a different digest,
+repeat the test with the downloaded file before deployment.</p>
+<h2 id="themes">Themes</h2>
+<p>Each theme has a <code>login/</code> directory and an
+<code>account/</code> directory.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Theme</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>dkrz</code></td>
+<td>Shared templates, stylesheets and photos. The login theme inherits
+built-in forms from Keycloak’s <code>base</code> theme.</td>
+</tr>
+<tr class="even">
+<td><code>freva</code></td>
+<td>Freva branding on top of <code>dkrz</code>
+(<code>parent=dkrz</code>). Only properties, logo, favicon and
+colours.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="deployment">Deployment</h2>
+<p>Every <a
+href="https://github.com/freva-org/freva-auth-template/releases">release</a>
+comes with the themes in two formats. Both contain <strong>all</strong>
+themes, so a child theme (e.g. <code>freva</code>) always comes with its
+parent (<code>dkrz</code>). Pick one of the options below. The paths
+assume a standard installation in <code>/opt/keycloak</code>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Goes into</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>freva-auth-themes.jar</code></td>
+<td><code>providers/</code></td>
+<td>Production deployments with one file</td>
+</tr>
+<tr class="even">
+<td><code>freva-auth-themes.tar.gz</code></td>
+<td><code>themes/</code></td>
+<td>If you prefer plain folders you can look into</td>
+</tr>
+</tbody>
+</table>
+<p>Each release also has versioned copies
+(<code>freva-auth-themes-&lt;version&gt;.jar</code>,
+<code>.tar.gz</code>) and a <code>SHA256SUMS</code> file.</p>
+<h3 id="option-a-jar-in-providers">Option A: JAR in
+<code>providers/</code></h3>
+<p>Verify the SHA-256 digest against the one recorded during the <a
+href="#test-the-release-jar">candidate test</a>. From the directory
+containing the tested JAR, install it under the same name on each
+update.</p>
+<pre class="bash"><code>sha256sum freva-auth-themes.jar
+install -m 0644 freva-auth-themes.jar /opt/keycloak/providers/freva-auth-themes.jar</code></pre>
+<p>Move any older <code>dkrz</code> or <code>freva</code> folders out of
+<code>/opt/keycloak/themes/</code> so they cannot shadow the JAR. For an
+optimized installation, run <code>/opt/keycloak/bin/kc.sh build</code>
+with the deployment's usual build options before restarting Keycloak.
+For a container, see <a href="#docker--podman">Docker / Podman</a>.</p>
+<h3 id="option-b-folders-in-themes">Option B: folders in
+<code>themes/</code></h3>
+<p>Extract the release archive into a fresh staging directory.</p>
+<pre class="bash"><code>staging=$(mktemp -d)
+tar xzf freva-auth-themes.tar.gz -C &quot;$staging&quot;</code></pre>
+<p>Replace the complete <code>dkrz</code> and <code>freva</code>
+directories under <code>/opt/keycloak/themes/</code> with the staged
+directories and restart Keycloak. Extracting over an old installation
+can leave deleted templates in place and hide forms inherited from
+Keycloak.</p>
+<h3 id="option-c-from-a-git-clone-theme-development">Option C: from a
+git clone (theme development)</h3>
+<pre class="bash"><code>cd /opt/keycloak/themes
+git clone https://github.com/freva-org/freva-auth-template
+freva-auth-template/scripts/link-themes.sh</code></pre>
+<p><code>link-themes.sh</code> links every theme from the clone into the
+themes directory, so <code>git checkout &lt;tag&gt;</code> plus a
+restart updates them. Run it again when a new theme is added to the
+repository.</p>
+<h3 id="docker--podman">Docker / Podman</h3>
+<p>Mount the tested file or directory into the container. For example,
+in Compose use the following volume mapping.</p>
+<pre class="yaml"><code>volumes:
+  - ./freva-auth-themes.jar:/opt/keycloak/providers/freva-auth-themes.jar:ro
+  # or, for option B:
+  # - ./themes:/opt/keycloak/themes:ro</code></pre>
+<p>Recreate the container after replacing a bind-mounted JAR. If the JAR
+is baked into an optimized image, rebuild the image with the tested JAR
+in <code>providers/</code> before the Keycloak build step, then deploy
+that image.</p>
+<h3 id="activating-the-themes">Activating the themes</h3>
+<p>After the restart, pick a theme per realm under <strong>Realm
+settings → Themes</strong> (<em>Login theme</em> and <em>Account
+theme</em>). Clients can override the login theme under <strong>Clients
+→ (client) → Login settings → Login theme</strong>. If a client still
+shows an old theme, check there.</p>
+<h2 id="adding-a-theme-for-another-service">Adding a theme for another
+service</h2>
+<ol type="1">
+<li>Create <code>themes/&lt;name&gt;/login/theme.properties</code> with
+<code>parent=dkrz</code> and override <code>brandName</code>,
+<code>brandTitle</code>, <code>brandLogo</code>,
+<code>brandFavicon</code>, <code>brandAccent</code>,
+<code>brandAccentHover</code>, <code>brandAccentSoft</code>,
+<code>brandAccentRing</code>, <code>heroTitle</code>,
+<code>heroSubtitle</code>, <code>supportEmail</code>,
+<code>termsUrl</code>, <code>passwordResetUrl</code>,
+<code>registerUrl</code>. Anything you leave out comes from
+<code>themes/dkrz/login/theme.properties</code>.</li>
+<li>Put the logo and favicon in
+<code>themes/&lt;name&gt;/login/resources/img/</code>.</li>
+<li>For the account console, create
+<code>themes/&lt;name&gt;/account/theme.properties</code> with
+<code>parent=dkrz</code>, <code>logo</code>, <code>favIcon</code>,
+<code>title</code> and
+<code>styles=css/account.css css/brand.css</code>, and a
+<code>resources/css/brand.css</code> that sets the
+<code>--brand-*</code> colour variables (see
+<code>themes/freva</code>).</li>
+</ol>
+<p>Only copy a template (<code>*.ftl</code>) into a child theme if its
+layout really has to differ. Keycloak uses the child's file and falls
+back to <code>dkrz</code> for the rest.</p>
+<h2 id="passkeys">Passkeys</h2>
+<p>The login page shows a "Sign in with Passkey" button and a link to
+set one up once passkeys are enabled in <strong>Authentication →
+Policies → WebAuthn Passwordless Policy</strong> (Keycloak 26.4 or
+newer). Nothing changes while they are disabled.</p></article></div>
+</body></html>

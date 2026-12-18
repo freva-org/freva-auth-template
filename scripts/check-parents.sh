@@ -20,4 +20,13 @@ for props in themes/*/*/theme.properties; do
         status=1
     fi
 done
-exit $status
+
+# A blank override resolves successfully but hides the inherited form.
+for template in themes/*/login/*.ftl; do
+    [ -f "$template" ] || continue
+    if ! grep -q '[^[:space:]]' "$template"; then
+        echo "::error file=$template::empty login template overrides its parent"
+        status=1
+    fi
+done
+exit "$status"

@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        keycloak: ["latest", "26.4"]
+        keycloak: ["latest", "26.4", "26.6", "26.8"]
     name: keycloak ${{ matrix.keycloak }}
     steps:
       - uses: actions/checkout@v5

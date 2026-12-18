@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     
-    <title>${msg("deviceLoginTitle",(realm.displayName!''))}</title>
+    <title>${msg("oauth2DeviceVerificationTitle")}</title>
     <link rel="icon" href="${url.resourcesPath}/${properties.brandFavicon}" />
     
     <style>
@@ -18,7 +18,7 @@
         }
         
         body {
-            height: 100vh;
+            min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -55,6 +55,7 @@
         }
         
         .subtitle {
+            display: block;
             color: var(--text-muted);
             margin-bottom: 30px;
             font-size: 16px;
@@ -128,8 +129,7 @@
             <picture><#if (properties.brandDarkMode!"true") == "true" && properties.brandLogoDark?has_content><source srcset="${url.resourcesPath}/${properties.brandLogoDark}" media="(prefers-color-scheme: dark)" /></#if><img src="${url.resourcesPath}/${properties.brandLogo}" alt="${properties.brandName}" /></picture>
         </div>
         
-        <h1>Device Login</h1>
-        <p class="subtitle">Enter the code provided by your device and click Submit</p>
+        <h1>${msg("oauth2DeviceVerificationTitle")}</h1>
         
         <#if message?has_content && (message.type != 'success')>
             <div id="kc-error-message">
@@ -137,59 +137,14 @@
             </div>
         </#if>
 
-        <#if verificationComplete??>
-            <div class="info-text">
-                <p>${msg("deviceVerificationComplete")}</p>
+        <form id="kc-user-verify-device-user-code-form" action="${url.oauth2DeviceVerificationAction}" method="post">
+            <div class="form-group">
+                <label for="device-user-code" class="subtitle">${msg("verifyOAuth2DeviceUserCode")}</label>
+                <input id="device-user-code" name="device_user_code" autocomplete="off" type="text"
+                       dir="ltr" spellcheck="false" autofocus required />
             </div>
-        <#else>
-            <form id="kc-user-verify-device-user-code-form" action="/realms/${realm.name}/device" method="post">
-                <div class="form-group">
-                    <input id="device-user-code" name="device_user_code" autocomplete="off" type="text" placeholder="XXXX-XXXX" autofocus maxlength="9" />
-                </div>
-                
-                <button type="submit" class="submit-button">
-                    ${msg("doSubmit")}
-                </button>
-            </form>
-        </#if>
+            <button type="submit" class="submit-button">${msg("doSubmit")}</button>
+        </form>
     </div>
-
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const input = document.getElementById('device-user-code');
-
-            if (input) {
-                if (input.value) {
-                    input.value = formatForDisplay(input.value);
-                }
-
-                input.addEventListener('input', function(e) {
-                    let raw = e.target.value.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-
-                    if (raw.length > 8) raw = raw.substring(0, 8);
-
-                    e.target.value = formatForDisplay(raw);
-                });
-
-                input.form.addEventListener('submit', function(e) {
-                    const cleanValue = input.value.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-                    
-                    if (cleanValue.length === 0) {
-                        e.preventDefault();
-                        alert('Please enter a device code');
-                        return false;
-                    }
-                    
-                    input.value = cleanValue;
-                });
-
-                function formatForDisplay(alnum) {
-                    if (!alnum) return '';
-                    if (alnum.length <= 4) return alnum;
-                    return alnum.substring(0, 4) + '-' + alnum.substring(4);
-                }
-            }
-        });
-    </script>
 </body>
 </html>
