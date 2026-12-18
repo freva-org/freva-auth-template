@@ -8,6 +8,7 @@ theme, user test/test). For each theme, in light and dark mode:
 - the passkey button and the account/passkey links are present,
 - a wrong password followed by the right one still logs in,
 - the account console loads with the theme's styles,
+- a temporary password can be replaced at first login,
 - the logout page renders,
 - no JavaScript errors occur.
 
@@ -20,8 +21,9 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Literal
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Browser, Page, sync_playwright
 
 REPO = Path(__file__).resolve().parents[2]
 KC_URL = os.environ.get("KC_URL", "http://localhost:8080").rstrip("/")
@@ -73,7 +75,31 @@ def theme_paths(page: Page, kind: str) -> set:
     return {m for u in urls for m in re.findall(rf"/{kind}/([a-z0-9._-]+)/", u)}
 
 
-def check_theme(browser, theme: str, scheme: str, fails: Failures) -> None:
+def check_first_login(
+    browser: Browser, realm: str, scheme: Literal["light", "dark"]
+) -> None:
+    """Exercise UPDATE_PASSWORD on a small viewport without requiring SMTP."""
+    context = browser.new_context(
+        viewport={"width": 375, "height": 520}, color_scheme=scheme
+    )
+    try:
+        page = context.new_page()
+        page.goto(f"{KC_URL}/realms/{realm}/account/")
+        page.fill("#username", f"first-{scheme}")
+        page.fill("#password", "initial-test")
+        page.locator("#kc-form-login [type=submit]").click()
+        form = page.locator("#kc-passwd-update-form")
+        form.locator("[name=password-new]").fill("replacement-test")
+        form.locator("[name=password-confirm]").fill("replacement-test")
+        form.locator("[name=login]").click()
+        page.wait_for_selector(".pf-v5-c-page__sidebar, .pf-v5-c-masthead", timeout=30_000)
+    finally:
+        context.close()
+
+
+def check_theme(
+    browser: Browser, theme: str, scheme: Literal["light", "dark"], fails: Failures
+) -> None:
     realm = f"test-{theme}"
     login_props = theme_properties(theme, "login")
     errors = []
@@ -159,6 +185,9 @@ def check_theme(browser, theme: str, scheme: str, fails: Failures) -> None:
 
     fails.check(not errors, f"{tag} no JavaScript errors" + (f": {errors}" if errors else ""))
     context.close()
+
+    check_first_login(browser, realm, scheme)
+    print(f"  ok    {tag} first-login password change")
 
 
 def main() -> int:

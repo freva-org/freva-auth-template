@@ -419,29 +419,37 @@
                             </#if>
                         </div>
                     <#else>
-                        <input tabindex="1" id="username" name="username" value="${(login.username!(auth.attemptedUsername)!'')}" type="text" placeholder="Username" autofocus autocomplete="${(enableWebAuthnConditionalUI?has_content)?then('username webauthn', 'off')}" />
+                        <input tabindex="1" id="username" name="username" value="${(login.username!(auth.attemptedUsername)!'')}" type="text" placeholder="Username" autofocus autocomplete="${(enableWebAuthnConditionalUI?has_content)?then('username webauthn', 'username')}" />
                     </#if>
                 </div>
                 
                 <div class="form-group">
-                    <input tabindex="2" id="password" name="password" type="password" placeholder="Password" autocomplete="off" />
+                    <input tabindex="2" id="password" name="password" type="password" placeholder="Password" autocomplete="current-password" />
                 </div>
                 
-                <div class="remember-me">
-                    <#if login.rememberMe??>
-                        <input tabindex="3" id="rememberMe" name="rememberMe" type="checkbox" checked />
-                    <#else>
-                        <input tabindex="3" id="rememberMe" name="rememberMe" type="checkbox" />
-                    </#if>
-                    <label for="rememberMe">${msg("rememberMe")}</label>
-                </div>
-                
+                <#if realm.rememberMe && !(usernameHidden??)>
+                    <div class="remember-me">
+                        <#if login.rememberMe??>
+                            <input tabindex="3" id="rememberMe" name="rememberMe" type="checkbox" checked />
+                        <#else>
+                            <input tabindex="3" id="rememberMe" name="rememberMe" type="checkbox" />
+                        </#if>
+                        <label for="rememberMe">${msg("rememberMe")}</label>
+                    </div>
+                </#if>
                 <input type="hidden" id="id-hidden-input" name="credentialId" <#if auth.selectedCredential?has_content>value="${auth.selectedCredential}"</#if>/>
                 
                 <a href="${properties.passwordResetUrl}" class="forgot-password">Forgot password?</a>
                 
                 <button tabindex="4" class="submit-button" type="submit">Sign In</button>
             </form>
+
+            <#if auth?has_content && auth.showTryAnotherWayLink()>
+                <form id="kc-select-try-another-way-form" method="post" action="${url.loginAction}">
+                    <input type="hidden" name="tryAnotherWay" value="on" />
+                    <button id="try-another-way" class="submit-button" type="submit">${msg("doTryAnotherWay")}</button>
+                </form>
+            </#if>
 
             <#-- Passkey login (Keycloak >= 26.4). Renders nothing unless passkeys
                  are enabled in the WebAuthn Passwordless Policy. Must stay outside

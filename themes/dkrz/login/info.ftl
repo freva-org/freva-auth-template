@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     
-    <title>Device Authorization - ${realm.displayName!''}</title>
+    <title>${properties.brandTitle!realm.name}</title>
     <link rel="icon" href="${url.resourcesPath}/${properties.brandFavicon}" />
     
     <style>
@@ -18,7 +18,7 @@
         }
         
         body {
-            height: 100vh;
+            min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -30,6 +30,7 @@
             border-radius: 8px;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
             padding: 40px;
+            overflow-wrap: anywhere;
             max-width: 500px;
             width: 100%;
             margin: 20px;
@@ -67,6 +68,12 @@
             line-height: 1.5;
         }
         
+        .action-list {
+            list-style-position: inside;
+            margin-top: 12px;
+            line-height: 1.6;
+        }
+
         .secondary-button {
             background-color: #6c757d;
             color: white;
@@ -118,41 +125,31 @@
             <picture><#if (properties.brandDarkMode!"true") == "true" && properties.brandLogoDark?has_content><source srcset="${url.resourcesPath}/${properties.brandLogoDark}" media="(prefers-color-scheme: dark)" /></#if><img src="${url.resourcesPath}/${properties.brandLogo}" alt="${properties.brandName}" /></picture>
         </div>
         
-        <#if message?has_content && (message.type != 'success')>
-            <div id="kc-error-message">
-                <p>${kcSanitize(message.summary)?no_esc}</p>
-            </div>
+        <#-- Keycloak also uses this page to confirm actions before running them. -->
+        <#if messageHeader?has_content>
+            <h1>${kcSanitize(msg(messageHeader))?no_esc}</h1>
         </#if>
-        
-        <#if message?has_content && message.type == 'success'>
-            <h1>Authorization Complete</h1>
-            <p class="status-message">Your device has been successfully authorized</p>
+        <#if message?has_content>
             <div class="info-text">
                 <p>${kcSanitize(message.summary)?no_esc}</p>
+                <#if requiredActions?has_content>
+                    <ol class="action-list">
+                        <#list requiredActions as action>
+                            <li>${kcSanitize(msg("requiredAction." + action))?no_esc}</li>
+                        </#list>
+                    </ol>
+                </#if>
             </div>
-            <p class="status-description">
-                You can now return to your device. The application should automatically continue.
-            </p>
-            <#-- Only show button if not already logged in -->
-            <#if !(message.summary?? && message.summary?contains("already logged"))>
-                <a href="${url.loginUrl}" class="secondary-button">Return to Login</a>
+        </#if>
+
+        <#if !(skipLink??)>
+            <#if pageRedirectUri?has_content>
+                <a class="secondary-button" id="backToApplication" href="${pageRedirectUri}">${msg("backToApplication")}</a>
+            <#elseif actionUri?has_content>
+                <a class="secondary-button" id="proceedWithAction" href="${actionUri}">${msg("proceedWithAction")}</a>
+            <#elseif (client.baseUrl)?has_content>
+                <a class="secondary-button" id="backToApplication" href="${client.baseUrl}">${msg("backToApplication")}</a>
             </#if>
-            
-        <#elseif message?has_content && message.type == 'error'>
-            <h1>Authorization Failed</h1>
-            <p class="status-message">There was an issue with the authorization</p>
-            <p class="status-description">
-                Please try again or contact support if the problem persists.
-            </p>
-            <a href="/realms/${realm.name}/device" class="secondary-button">Try Again</a>
-            
-        <#else>
-            <h1>Device Authorization</h1>
-            <p class="status-message">Processing authorization...</p>
-            <p class="status-description">
-                Please complete the verification process on your device or browser.
-            </p>
-            <a href="/realms/${realm.name}/device" class="secondary-button">Start Over</a>
         </#if>
     </div>
 </body>

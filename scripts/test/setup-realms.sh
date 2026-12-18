@@ -35,5 +35,12 @@ for dir in themes/*/; do
         -s firstName=Test -s lastName=User -s email=test@example.org \
         -s emailVerified=true
     $KCADM set-password -r "$realm" --username test --new-password test
+    # A password change consumes the temporary credential, so isolate each run.
+    for scheme in light dark; do
+        $KCADM create users -r "$realm" -s username="first-$scheme" -s enabled=true \
+            -s firstName=First -s lastName=Login -s email="first-$scheme@example.org" \
+            -s emailVerified=true \
+            -s 'credentials=[{"type":"password","value":"initial-test","temporary":true}]'
+    done
     echo "realm $realm: login=$login account=$account"
 done
