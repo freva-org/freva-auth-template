@@ -40,6 +40,7 @@ for dir in themes/*/; do
         $KCADM create users -r "$realm" -s username="first-$scheme" -s enabled=true \
             -s firstName=First -s lastName=Login -s email="first-$scheme@example.org" \
             -s emailVerified=true \
+            -s 'requiredActions=["UPDATE_PROFILE","UPDATE_PASSWORD"]' \
             -s 'credentials=[{"type":"password","value":"initial-test","temporary":true}]'
     done
     echo "realm $realm: login=$login account=$account"

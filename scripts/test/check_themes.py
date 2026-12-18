@@ -8,7 +8,7 @@ theme, user test/test). For each theme, in light and dark mode:
 - the passkey button and the account/passkey links are present,
 - a wrong password followed by the right one still logs in,
 - the account console loads with the theme's styles,
-- a temporary password can be replaced at first login,
+- profile and password forms render and submit at first login,
 - the logout page renders,
 - no JavaScript errors occur.
 
@@ -78,7 +78,7 @@ def theme_paths(page: Page, kind: str) -> set:
 def check_first_login(
     browser: Browser, theme: str, scheme: Literal["light", "dark"]
 ) -> None:
-    """Check the desktop layout and complete UPDATE_PASSWORD on mobile."""
+    """Check both account setup cards on desktop and submit them on mobile."""
     realm = f"test-{theme}"
     context = browser.new_context(
         viewport={"width": 1400, "height": 850}, color_scheme=scheme, is_mobile=True
@@ -89,29 +89,39 @@ def check_first_login(
         page.fill("#username", f"first-{scheme}")
         page.fill("#password", "initial-test")
         page.locator("#kc-form-login [type=submit]").click()
-        form = page.locator("#kc-passwd-update-form")
-        expect(form).to_be_visible()
-        hero = theme_properties(theme, "login").get("heroTitle")
-        panel = page.locator(".image-container")
-        if hero:
-            expect(panel).to_be_visible()
-            expect(panel.locator("h2")).to_have_text(hero)
-        page.screenshot(path=SHOTS / f"{theme}-{scheme}-password.png")
-        page.set_viewport_size({"width": 375, "height": 520})
-        if hero:
-            expect(panel).to_be_hidden()
+        # Keycloak may request these actions in either order.
+        forms = {
+            "profile": "#kc-update-profile-form",
+            "password": "#kc-passwd-update-form",
+        }
+        branded = bool(theme_properties(theme, "login").get("brandLogo"))
+        while forms:
+            page.set_viewport_size({"width": 1400, "height": 850})
+            page.wait_for_selector(", ".join(forms.values()), timeout=15_000)
+            step = next(k for k, selector in forms.items() if page.is_visible(selector))
+            form = page.locator(forms.pop(step))
+            if branded:
+                expect(page.locator(".logo img")).to_be_visible()
+                expect(page.locator(".image-container")).to_have_count(0)
+            page.screenshot(path=SHOTS / f"{theme}-{scheme}-{step}.png", full_page=True)
+            page.set_viewport_size({"width": 375, "height": 520})
+            if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+                raise AssertionError(f"{step} form overflows on mobile")
+            if step == "profile":
+                form.locator('[type="submit"]').first.click()
+                continue
             for name in ("password-new", "password-confirm"):
-                toggle = form.locator(f'[data-password-toggle][aria-controls="{name}"]')
-                box = toggle.bounding_box()
-                if box is None or min(box["width"], box["height"]) < 40:
-                    raise AssertionError(f"{name} visibility control is too small")
-                toggle.click()
-                expect(form.locator(f"#{name}")).to_have_attribute("type", "text")
-                toggle.click()
-                expect(form.locator(f"#{name}")).to_have_attribute("type", "password")
-        form.locator("[name=password-new]").fill("replacement-test")
-        form.locator("[name=password-confirm]").fill("replacement-test")
-        form.locator("[name=login]").click()
+                if branded:
+                    toggle = form.locator(f'[data-password-toggle][aria-controls="{name}"]')
+                    box = toggle.bounding_box()
+                    if box is None or min(box["width"], box["height"]) < 40:
+                        raise AssertionError(f"{name} visibility control is too small")
+                    toggle.click()
+                    expect(form.locator(f"#{name}")).to_have_attribute("type", "text")
+                    toggle.click()
+                    expect(form.locator(f"#{name}")).to_have_attribute("type", "password")
+                form.locator(f"[name={name}]").fill("replacement-test")
+            form.locator("[name=login]").click()
         page.wait_for_selector(".pf-v5-c-page__sidebar, .pf-v5-c-masthead", timeout=30_000)
     finally:
         context.close()
@@ -207,7 +217,7 @@ def check_theme(
     context.close()
 
     check_first_login(browser, theme, scheme)
-    print(f"  ok    {tag} first-login password change")
+    print(f"  ok    {tag} first-login profile and password changes")
 
 
 def main() -> int:
