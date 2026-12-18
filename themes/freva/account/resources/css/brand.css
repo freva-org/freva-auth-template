@@ -1,13 +1,28 @@
 /* Freva colours on top of the dkrz account.css. */
 :root {
-    --brand-accent: #d14dc3;
-    --brand-accent-hover: #b23ca4;
+    --brand-accent: #b23ca4;
+    --brand-accent-hover: #972f8b;
     --brand-accent-soft: #fbeefa;
     --brand-logo-bg: transparent;
+    --brand-button: #b23ca4;
+    --brand-button-hover: #972f8b;
 }
 
 :root.pf-v5-theme-dark {
-    --brand-accent: #d14dc3;
-    --brand-accent-hover: #e070d4;
+    --brand-accent: #e070d4;
+    --brand-accent-hover: #eb89e0;
     --brand-accent-soft: rgba(209, 77, 195, 0.15);
+}
+
+/* Links brighten in dark mode. Filled buttons keep a white label. */
+.pf-v5-c-button.pf-m-primary {
+    --pf-v5-c-button--m-primary--Color: #fff;
+    --pf-v5-c-button--m-primary--BackgroundColor: var(--brand-button);
+    --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--brand-button-hover);
+    --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--brand-button-hover);
+    --pf-v5-c-button--m-primary--active--BackgroundColor: var(--brand-button-hover);
+}
+
+.pf-v5-c-masthead {
+    border-bottom-color: #d14dc3;
 }
