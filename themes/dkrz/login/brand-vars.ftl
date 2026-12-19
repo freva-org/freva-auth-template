@@ -8,6 +8,8 @@
 
             --brand-accent: ${properties.brandAccent!'#005092'};
             --brand-accent-hover: ${properties.brandAccentHover!'#003d70'};
+            --brand-button: ${properties.brandButton!properties.brandAccent!'#005092'};
+            --brand-button-hover: ${properties.brandButtonHover!properties.brandAccentHover!'#003d70'};
             --brand-accent-soft: ${properties.brandAccentSoft!'#e5eef5'};
             --brand-accent-ring: ${properties.brandAccentRing!'rgba(0, 80, 146, 0.2)'};
 
@@ -17,7 +19,7 @@
             --input-bg: #ffffff;
             --text: #333333;
             --text-secondary: #555555;
-            --text-muted: #777777;
+            --text-muted: ${properties.brandTextMuted!'#777777'};
             --border: #dddddd;
             --border-subtle: #eeeeee;
             --error-bg: #f8d7da;
@@ -47,6 +49,14 @@
                 --error-strong: #ff7b7b;
                 --info-bg: #13263a;
             }
+        }
+</#if>
+
+<#-- A child theme can keep its solid buttons dark in both colour schemes. -->
+<#if properties.brandButton?has_content && properties.brandButtonHover?has_content>
+        .submit-button {
+            --brand-accent: ${properties.brandButton!'inherit'};
+            --brand-accent-hover: ${properties.brandButtonHover!'inherit'};
         }
 </#if>
 

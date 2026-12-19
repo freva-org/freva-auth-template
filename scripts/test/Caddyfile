@@ -1,0 +1,20 @@
+{
+	admin off
+	auto_https off
+}
+
+:8081 {
+	@keycloak host kc.localhost
+	handle @keycloak {
+		reverse_proxy 127.0.0.1:8080 {
+			header_up -X-Forwarded-Port
+		}
+	}
+
+	@mail host mail.localhost
+	handle @mail {
+		reverse_proxy 127.0.0.1:8025
+	}
+
+	respond "Unknown local host" 404
+}

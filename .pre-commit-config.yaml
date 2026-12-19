@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: readme
+        name: Regenerate README.html
+        entry: uv run --script scripts/readme.py
+        language: system
+        pass_filenames: false
+        files: '^(README\.(md|html)|scripts/readme\.(py|html)|themes/freva/login/resources/img/freva\.png|docs/gallery/.*\.webp)$'

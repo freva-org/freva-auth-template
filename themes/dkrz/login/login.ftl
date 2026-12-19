@@ -3,6 +3,8 @@
      form action: https://host[/auth]/realms/<realm> -->
 <#assign realmBaseUrl = url.loginAction?keep_before("/login-actions/")>
 <#assign accountUrl = realmBaseUrl + "/account">
+<#-- Only disposable test realms opt into local registration and reset. -->
+<#assign localLinks = (realm.attributes.frevaLocalLinks!'false') == 'true'>
 <!DOCTYPE html>
 <html>
 <head>
@@ -25,6 +27,7 @@
         }
     </script>
     
+    <link rel="stylesheet" href="${url.resourcesPath}/css/photo-panel.css">
     <style>
         <#include "brand-vars.ftl">
         * {
@@ -54,55 +57,6 @@
             max-width: 500px;
         }
         
-        .image-container {
-            flex: 1.2;
-            position: relative;
-            color: white;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            padding: 40px;
-        }
-        
-        .slide {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-size: cover;
-            background-position: center;
-            opacity: 0;
-            transition: opacity 1s ease-in-out;
-            z-index: 0;
-        }
-        
-        .slide.active {
-            opacity: 1;
-            z-index: 1;
-        }
-        
-        .slide1 { background-image: url("${url.resourcesPath}/img/dkrz1.png"); }
-        .slide2 { background-image: url("${url.resourcesPath}/img/dkrz2.png"); }
-        .slide3 { background-image: url("${url.resourcesPath}/img/dkrz3.png"); }
-        .slide4 { background-image: url("${url.resourcesPath}/img/dkrz4.png"); }
-        .slide5 { background-image: url("${url.resourcesPath}/img/dkrz5.png"); }
-        
-        .overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.4);
-            z-index: 2;
-        }
-        
-        .image-content {
-            position: relative;
-            z-index: 3;
-        }
-        
         .brand-logo {
             display: block;
             max-width: 210px;
@@ -114,12 +68,6 @@
             font-size: 32px;
             margin-bottom: 10px;
             color: var(--text);
-        }
-        
-        h2 {
-            font-size: 36px;
-            font-weight: bold;
-            margin-bottom: 20px;
         }
         
         .subtitle {
@@ -236,38 +184,6 @@
             text-decoration: underline;
         }
         
-        .pagination {
-            position: absolute;
-            bottom: 30px;
-            right: 30px;
-            display: flex;
-            align-items: center;
-            color: white;
-            z-index: 3;
-        }
-        
-        .pagination span {
-            margin: 0 5px;
-        }
-        
-        .pagination button {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            border: 1px solid white;
-            background: transparent;
-            color: white;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .author {
-            margin-top: 20px;
-            font-size: 16px;
-        }
-        
         .passkey-login a.passkey-button {
             display: block;
             width: 100%;
@@ -376,10 +292,7 @@
                 max-width: 100%;
                 padding: 20px;
             }
-            
-            .image-container {
-                display: none;
-            }
+
         }
     </style>
 </head>
@@ -394,7 +307,9 @@
             <p class="subtitle">Sign in to your account</p>
             
             <form id="kc-form-login" action="${url.loginAction}" method="post">
-                <#if message?has_content && (message.type != 'success')>
+                <#if message?has_content && message.type == 'success'>
+                    <p role="status">${kcSanitize(message.summary)?no_esc}</p>
+                <#elseif message?has_content>
                     <div id="kc-error-message">
                         <p>${kcSanitize(message.summary)?no_esc}</p>
                     </div>
@@ -419,29 +334,39 @@
                             </#if>
                         </div>
                     <#else>
-                        <input tabindex="1" id="username" name="username" value="${(login.username!(auth.attemptedUsername)!'')}" type="text" placeholder="Username" autofocus autocomplete="${(enableWebAuthnConditionalUI?has_content)?then('username webauthn', 'off')}" />
+                        <input tabindex="1" id="username" name="username" value="${(login.username!(auth.attemptedUsername)!'')}" type="text" placeholder="${realm.registrationEmailAsUsername?then(msg('email'), msg('username'))}" autofocus autocomplete="${(enableWebAuthnConditionalUI?has_content)?then('username webauthn', 'username')}" />
                     </#if>
                 </div>
                 
                 <div class="form-group">
-                    <input tabindex="2" id="password" name="password" type="password" placeholder="Password" autocomplete="off" />
+                    <input tabindex="2" id="password" name="password" type="password" placeholder="Password" autocomplete="current-password" />
                 </div>
                 
-                <div class="remember-me">
-                    <#if login.rememberMe??>
-                        <input tabindex="3" id="rememberMe" name="rememberMe" type="checkbox" checked />
-                    <#else>
-                        <input tabindex="3" id="rememberMe" name="rememberMe" type="checkbox" />
-                    </#if>
-                    <label for="rememberMe">${msg("rememberMe")}</label>
-                </div>
-                
+                <#if realm.rememberMe && !(usernameHidden??)>
+                    <div class="remember-me">
+                        <#if login.rememberMe??>
+                            <input tabindex="3" id="rememberMe" name="rememberMe" type="checkbox" checked />
+                        <#else>
+                            <input tabindex="3" id="rememberMe" name="rememberMe" type="checkbox" />
+                        </#if>
+                        <label for="rememberMe">${msg("rememberMe")}</label>
+                    </div>
+                </#if>
                 <input type="hidden" id="id-hidden-input" name="credentialId" <#if auth.selectedCredential?has_content>value="${auth.selectedCredential}"</#if>/>
                 
-                <a href="${properties.passwordResetUrl}" class="forgot-password">Forgot password?</a>
+                <#if !localLinks || realm.resetPasswordAllowed>
+                    <a href="<#if localLinks>${url.loginResetCredentialsUrl}<#else>${properties.passwordResetUrl}</#if>" class="forgot-password">Forgot password?</a>
+                </#if>
                 
                 <button tabindex="4" class="submit-button" type="submit">Sign In</button>
             </form>
+
+            <#if auth?has_content && auth.showTryAnotherWayLink()>
+                <form id="kc-select-try-another-way-form" method="post" action="${url.loginAction}">
+                    <input type="hidden" name="tryAnotherWay" value="on" />
+                    <button id="try-another-way" class="submit-button" type="submit">${msg("doTryAnotherWay")}</button>
+                </form>
+            </#if>
 
             <#-- Passkey login (Keycloak >= 26.4). Renders nothing unless passkeys
                  are enabled in the WebAuthn Passwordless Policy. Must stay outside
@@ -482,10 +407,11 @@
                 </div>
             </#if>
             
-            <div class="register-link">
-                Don't have an account? <a tabindex="5" href="${properties.registerUrl}">Sign up</a>
-            </div>
-            
+            <#if !localLinks || realm.registrationAllowed>
+                <div class="register-link">
+                    Don't have an account? <a tabindex="5" href="<#if localLinks>${url.registrationUrl}<#else>${properties.registerUrl}</#if>">Sign up</a>
+                </div>
+            </#if>
             <div class="footer">
                 <a href="mailto:${properties.supportEmail}?subject=Authentication%20Issue">Customer Support</a>
                 <a href="${accountUrl}">Manage account</a>
@@ -493,23 +419,7 @@
             </div>
         </div>
         
-        <div class="image-container">
-            <div class="slide slide1 active"></div>
-            <div class="slide slide2"></div>
-            <div class="slide slide3"></div>
-            <div class="slide slide4"></div>
-            <div class="slide slide5"></div>
-            <div class="overlay"></div>
-            <div class="image-content">
-                <h2>${properties.heroTitle}</h2>
-                <p class="author">${properties.heroSubtitle}</p>
-            </div>
-            <div class="pagination">
-                <span id="current-slide">1</span> of <span>5</span>
-                <button aria-label="Previous" id="prev-slide"><</button>
-                <button aria-label="Next" id="next-slide">></button>
-            </div>
-        </div>
+        <#include "photo-panel.ftl">
     </div>
     
     <script>
@@ -525,54 +435,7 @@
                 // focus on username
                 firstInput.focus();
             }
-            
-            // Slideshow functionality
-            const slides = document.querySelectorAll('.slide');
-            const totalSlides = slides.length;
-            let currentSlide = 0;
-            const slideCounter = document.getElementById('current-slide');
-            const prevButton = document.getElementById('prev-slide');
-            const nextButton = document.getElementById('next-slide');
-            
-            // Auto-advance slides every 5 secs
-            let slideInterval = setInterval(nextSlide, 5000);
-            
-            function showSlide(n) {
-                slides.forEach(slide => {
-                    slide.classList.remove('active');
-                });
-                
-                // current slide
-                slides[n].classList.add('active');
-                
-                // Update counter
-                slideCounter.textContent = n + 1;
-            }
-            
-            function nextSlide() {
-                currentSlide = (currentSlide + 1) % totalSlides;
-                showSlide(currentSlide);
-            }
-            
-            function prevSlide() {
-                currentSlide = (currentSlide - 1 + totalSlides) % totalSlides;
-                showSlide(currentSlide);
-            }
-            
-            // pagination buttons
-            if (prevButton && nextButton) {
-                prevButton.addEventListener('click', function() {
-                    clearInterval(slideInterval);
-                    prevSlide();
-                    slideInterval = setInterval(nextSlide, 5000);
-                });
-                
-                nextButton.addEventListener('click', function() {
-                    clearInterval(slideInterval);
-                    nextSlide();
-                    slideInterval = setInterval(nextSlide, 5000);
-                });
-            }
+
         });
     </script>
 </body>

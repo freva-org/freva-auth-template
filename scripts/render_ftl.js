@@ -5,6 +5,9 @@ function processFtl(content, props = {}, resolveInclude = () => '') {
   return content
     // inline <#include "file.ftl"> from the theme chain (child first)
     .replace(/<#include\s+"([^"]+)"\s*>/g, (m, name) => resolveInclude(name))
+    // Dark colours can fall back to the light property before a literal.
+    .replace(/\$\{properties\.(\w+)!properties\.(\w+)!'([^']*)'\}/g,
+      (_, dark, light, fallback) => props[dark] ?? props[light] ?? fallback)
     // ${properties.key!'default'} and ${properties.key} from theme.properties
     .replace(/\$\{properties\.([A-Za-z0-9_]+)!'([^']*)'\}/g, (m, k, d) => props[k] ?? d)
     .replace(/\$\{properties\.([A-Za-z0-9_]+)\}/g, (m, k) => props[k] ?? '')
@@ -12,6 +15,13 @@ function processFtl(content, props = {}, resolveInclude = () => '') {
     .replace(/<#import [^>]+>/g, '')
     .replace(/<#--[\s\S]*?-->/g, '')
     .replace(/<@[^>]+\/>/g, '<a class="passkey-button" href="#">Sign in with Passkey</a>')
+    // Preview the local login form without expanding nested FreeMarker branches.
+    .replace(/<#if (?:usernameHidden|login\.rememberMe\?\?)[^>]*>[\s\S]*?<#else>([\s\S]*?)<\/#if>/g, "$1")
+    .replace(/\$\{\(login\.username[^}]*\}/g, "")
+    .replace(/\$\{\(enableWebAuthnConditionalUI[^}]*\}/g, "username webauthn")
+    .replace(/<#assign localLinks .*?>/g, "")
+    .replace(/<#if localLinks>.*?<\/#if>/g, "#")
+    .replace(/\$\{realm\.registrationEmailAsUsername[^}]*\}/g, "Email")
     // message replacements
     .replace(/\$\{msg\(['"]([^"']+)['"].*?\)\}/g, (match, p1) => {
       const messages = {
