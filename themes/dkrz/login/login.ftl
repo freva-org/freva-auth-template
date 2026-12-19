@@ -307,10 +307,6 @@
             <p class="subtitle">Sign in to your account</p>
             
             <form id="kc-form-login" action="${url.loginAction}" method="post">
-                <#if message?has_content && (message.type != 'success')>
-                    <div id="kc-error-message">
-                        <p>${kcSanitize(message.summary)?no_esc}</p>
-                    </div>
                 <#if message?has_content && message.type == 'success'>
                     <p role="status">${kcSanitize(message.summary)?no_esc}</p>
                 <#elseif message?has_content>
