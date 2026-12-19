@@ -1,8 +1,61 @@
 # Freva authentication themes
 
 Keycloak login and account themes for DKRZ and Freva.
-[Browse the gallery](https://freva-org.github.io/freva-auth-template/)
-or [deploy a release](#deployment).
+
+[Compare themes](#theme-gallery) · [Install hooks](#contributor-setup) ·
+[Start Keycloak](#start-keycloak) · [Deploy a release](#deployment)
+
+## Theme gallery
+
+Compare the same screen in DKRZ and Freva. These screenshots come from
+Keycloak 26.8.3. The [live gallery](https://freva-org.github.io/freva-auth-template/)
+shows the latest successful run on `main`.
+
+| Screen | DKRZ | Freva |
+| --- | --- | --- |
+| Login | [Light](docs/gallery/dkrz-light-login.webp) · [Dark](docs/gallery/dkrz-dark-login.webp) | [Light](docs/gallery/freva-light-login.webp) · [Dark](docs/gallery/freva-dark-login.webp) |
+| Sign up | [Light](docs/gallery/dkrz-light-register.webp) · [Dark](docs/gallery/dkrz-dark-register.webp) | [Light](docs/gallery/freva-light-register.webp) · [Dark](docs/gallery/freva-dark-register.webp) |
+| Forgot password | [Light](docs/gallery/dkrz-light-reset.webp) · [Dark](docs/gallery/dkrz-dark-reset.webp) | [Light](docs/gallery/freva-light-reset.webp) · [Dark](docs/gallery/freva-dark-reset.webp) |
+| Device code | [Light](docs/gallery/dkrz-light-device.webp) · [Dark](docs/gallery/dkrz-dark-device.webp) | [Light](docs/gallery/freva-light-device.webp) · [Dark](docs/gallery/freva-dark-device.webp) |
+| Consent | [Light](docs/gallery/dkrz-light-consent.webp) · [Dark](docs/gallery/dkrz-dark-consent.webp) | [Light](docs/gallery/freva-light-consent.webp) · [Dark](docs/gallery/freva-dark-consent.webp) |
+| Device denied | [Light](docs/gallery/dkrz-light-denied.webp) · [Dark](docs/gallery/dkrz-dark-denied.webp) | [Light](docs/gallery/freva-light-denied.webp) · [Dark](docs/gallery/freva-dark-denied.webp) |
+| Device approved | [Light](docs/gallery/dkrz-light-approved.webp) · [Dark](docs/gallery/dkrz-dark-approved.webp) | [Light](docs/gallery/freva-light-approved.webp) · [Dark](docs/gallery/freva-dark-approved.webp) |
+| Update profile | [Light](docs/gallery/dkrz-light-profile.webp) · [Dark](docs/gallery/dkrz-dark-profile.webp) | [Light](docs/gallery/freva-light-profile.webp) · [Dark](docs/gallery/freva-dark-profile.webp) |
+| Update password | [Light](docs/gallery/dkrz-light-password.webp) · [Dark](docs/gallery/dkrz-dark-password.webp) | [Light](docs/gallery/freva-light-password.webp) · [Dark](docs/gallery/freva-dark-password.webp) |
+| Account console | [Light](docs/gallery/dkrz-light-account.webp) · [Dark](docs/gallery/dkrz-dark-account.webp) | [Light](docs/gallery/freva-light-account.webp) · [Dark](docs/gallery/freva-dark-account.webp) |
+| Logout | [Light](docs/gallery/dkrz-light-logout.webp) · [Dark](docs/gallery/dkrz-dark-logout.webp) | [Light](docs/gallery/freva-light-logout.webp) · [Dark](docs/gallery/freva-dark-logout.webp) |
+
+## Contributor setup
+
+**Install the pre-commit hooks once per clone.** They are required for
+contributions. With `uv` installed, run the following from the repository
+root. Skip the first command if you already have `pre-commit` on your PATH.
+
+```bash
+uv tool install pre-commit
+pre-commit install
+pre-commit run readme --all-files
+```
+
+Edit [README.md](README.md) to change the guide. The hook regenerates
+[README.html](README.html) when you stage changes to the Markdown, the
+renderer, its template, the Freva logo or the gallery images. If the hook
+updates the HTML, it stops the commit so you can review the output.
+Run `git add README.html` and retry the commit. Unrelated commits skip
+this hook.
+
+To regenerate the HTML or run the same read-only check as CI, use
+
+```bash
+uv run --script scripts/readme.py
+uv run --script scripts/readme.py --check
+```
+
+The HTML includes the screenshots for offline viewing. To refresh them,
+run `just ci` and copy the full-size WebP files from
+`dist/gallery/latest/img/` to `docs/gallery/`. Leave out the
+`-thumb.webp` files. Update the version and links in the Markdown gallery,
+then regenerate the HTML. The hook needs no running Keycloak instance.
 
 Run `just` in the repository root to list the six recipes.
 
@@ -121,6 +174,7 @@ just ci 26.8.3    # Optional shortcut for one Keycloak image
 
 | GitHub workflow | Local steps | Where to look |
 | --- | --- | --- |
+| [test.yml](.github/workflows/test.yml) | Check README.html against README.md and the gallery. | `uv run --script scripts/readme.py --check` |
 | [preview.yml](.github/workflows/preview.yml) | Render the static HTML preview with Node.js. | `preview-build/index.html` |
 | [test.yml](.github/workflows/test.yml) | Check parent themes and empty templates, build the test JAR and tarball, print the JAR descriptor. | `dist/freva-auth-themes-test.*` |
 | [test.yml](.github/workflows/test.yml) | Start a fresh Keycloak per version with only the JAR. Create realms, run Playwright, check logs and remove each container. | `test-screenshots/<version>/run-*/` |

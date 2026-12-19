@@ -85,7 +85,7 @@ down: _engine
 
 # Run the GitHub checks for the full Keycloak matrix or a single version.
 [group('release/ci')]
-ci $version="": _engine
+ci $version="": _readme _engine
     #!/usr/bin/env bash
     set -euo pipefail
     if [[ -n "$version" ]]; then
@@ -159,6 +159,9 @@ release $tag:
     sha256sum "./$name.jar" ./freva-auth-themes.jar "./$name.tar.gz" ./freva-auth-themes.tar.gz > SHA256SUMS
     cat SHA256SUMS
     sha256sum -c SHA256SUMS
+
+_readme:
+    uv run --script scripts/readme.py --check
 
 # ---- Shared container handling ---------------------------------------------
 
